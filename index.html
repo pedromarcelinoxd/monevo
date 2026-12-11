@@ -3,20 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Caderno de Contas · Gestão financeira pessoal</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <title>Monevo · Gestão financeira pessoal</title>
+  <link rel="stylesheet" href="vendor/manrope.css">
   <link rel="stylesheet" href="css/style.css">
-  <!-- Chart.js (gráficos interativos) – requer internet na primeira carga -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <!-- Supabase (login + banco na nuvem), versão fixa -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <!-- Chart.js (gráficos interativos), copiado em vendor/ para funcionar sem internet -->
+  <script src="vendor/chart.umd.js"></script>
 </head>
 <body>
   <!-- ===== ACESSO (login na nuvem) ===== -->
   <div id="auth" hidden>
     <form id="auth-form" novalidate>
-      <h1>Caderno de Contas</h1>
+      <h1>Monevo</h1>
       <p class="hint" id="auth-sub">Entre para acessar seus dados em qualquer dispositivo.</p>
       <div class="seg" id="auth-tabs"><button type="button" data-mode="login" class="on">Entrar</button><button type="button" data-mode="signup">Criar conta</button></div>
       <label id="auth-email-wrap">E-mail<input type="email" id="auth-email" autocomplete="email"></label>
@@ -32,7 +29,7 @@
 
   <!-- ===== MENU LATERAL (vira gaveta no celular) ===== -->
   <aside class="side" id="side">
-    <div class="brand"><span class="logo" aria-hidden="true"></span><h1>Caderno de Contas</h1>
+    <div class="brand"><span class="logo" aria-hidden="true"></span><h1>Monevo</h1>
       <button class="ib side-close" type="button" id="side-close" aria-label="Fechar menu" title="Fechar menu" data-icon="x"></button></div>
     <nav id="nav" aria-label="Seções">
       <button data-view="today" data-icon="home" class="on">Início</button>
@@ -282,11 +279,12 @@
     </section>
     <section class="set-sec">
       <h4>Seus dados</h4>
-      <p class="hint">Tudo fica salvo só neste navegador. Exporte um backup de vez em quando.</p>
+      <p class="hint" id="data-hint">Tudo fica salvo só neste navegador. Exporte um backup de vez em quando.</p>
       <div class="set-actions">
         <button class="btn ghost" id="btn-export" type="button" data-icon="download">Exportar backup</button>
         <button class="btn ghost" id="btn-import" type="button" data-icon="upload">Importar backup</button>
         <input type="file" id="file-import" accept="application/json" hidden>
+        <button class="btn ghost" id="btn-folder" type="button" data-icon="folder" hidden>Abrir pasta dos dados</button>
         <button class="btn ghost" id="btn-seed" type="button" data-icon="sparkle">Carregar dados de exemplo</button>
       </div>
     </section>
@@ -300,6 +298,7 @@
     </section>
   </dialog>
 
+  <script src="js/desktop.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/app.js"></script>
   <script src="js/debts.js"></script>

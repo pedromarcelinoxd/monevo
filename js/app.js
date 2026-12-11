@@ -1,6 +1,6 @@
 'use strict';
 /* =====================================================================
-   Caderno de Contas – gestão financeira pessoal
+   Monevo – gestão financeira pessoal
    Seções: 1 Estado/persistência · 2 Utilidades · 3 Formulário modal
            4 Painel · 5 Transações · 6 Orçamento · 7 Metas
            8 Investimentos · 9 Relatórios · 10 Navegação e eventos
@@ -538,7 +538,7 @@ function showView(v) {
   const changed = currentView() !== v;
   document.querySelectorAll('.view').forEach((s) => (s.hidden = s.id !== 'view-' + v));
   document.querySelectorAll('#nav button, #tabbar [data-view]').forEach((b) => { const on = b.dataset.view === v; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
-  $('#title').textContent = TITLES[v]; document.title = `${TITLES[v]} · Caderno de Contas`;
+  $('#title').textContent = TITLES[v]; document.title = `${TITLES[v]} · Monevo`;
   $('#subtitle').textContent = v === 'today' ? new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }) : SUBTITLES[v] || '';
   $('.top .mpick').hidden = !MONTH_VIEWS.includes(v);
   if (changed) scrollTo({ top: 0 });

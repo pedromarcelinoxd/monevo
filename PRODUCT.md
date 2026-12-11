@@ -12,7 +12,7 @@ Uma pessoa só: o próprio dono do projeto, usando no próprio computador (e às
 
 ## Product Purpose
 
-"Caderno de Contas" junta, num só lugar, a vida financeira pessoal (lançamentos, contas a pagar, parcelas e recorrências, dívidas, orçamento, metas, investimentos, relatórios) e a organização pessoal (início do dia, calendário, tarefas, projetos e áreas, notas). Sucesso: abrir o app e saber em segundos quanto dinheiro há, o que vence e o que fazer hoje.
+"Monevo" junta, num só lugar, a vida financeira pessoal (lançamentos, contas a pagar, parcelas e recorrências, dívidas, orçamento, metas, investimentos, relatórios) e a organização pessoal (início do dia, calendário, tarefas, projetos e áreas, notas). Sucesso: abrir o app e saber em segundos quanto dinheiro há, o que vence e o que fazer hoje.
 
 ## Positioning
 
@@ -33,7 +33,7 @@ Finanças e organização com o mesmo peso e ligadas entre si: contas a pagar e 
 
 ## Brand Commitments
 
-- Nome "Caderno de Contas".
+- Nome "Monevo".
 - Identidade minimalista existente: superfícies chapadas, bordas finas, cor só onde há significado; tema claro/escuro e cor de destaque escolhida pelo usuário. Decisão do usuário: refinar, não substituir.
 
 ## Product Principles
