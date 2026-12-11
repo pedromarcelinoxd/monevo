@@ -35,6 +35,15 @@ Teste local: `npx serve .` e abra http://localhost:3000 (ou use a extensão Live
 - Depois do deploy, confira se o domínio está em *Site URL / Redirect URLs* no Supabase (passo 1.4).
 O `vercel.json` já aplica CSP e outros cabeçalhos de segurança (libera apenas jsDelivr, Google Fonts e `*.supabase.co`).
 
+## Interface
+- **Novo** (botão no topo ou o “+” da barra inferior no celular): lançamento, tarefa, compromisso, nota, parcela/assinatura ou meta, de qualquer tela.
+- **Busca rápida** (`Ctrl K` ou `/`): encontra lançamentos, tarefas, compromissos e notas, e leva a qualquer tela ou ação.
+- **Alertas** (sino): contas vencidas ou vencendo em 7 dias, orçamentos estourados e avisos de dívidas. As telas de resumo mostram só uma faixa curta com a contagem.
+- **Mês de referência** com setas no topo do Painel, Transações e Orçamento (no teclado, `←` e `→`).
+- **Atalhos:** `N` novo lançamento · `H` ocultar/mostrar valores.
+- **Configurações e dados** (rodapé do menu): tema claro/escuro, cor de destaque, backup, dados de exemplo e “Apagar tudo”.
+- **Celular:** menu lateral vira gaveta e há uma barra inferior com Início, Transações, Novo, Agenda e Mais.
+
 ## Como funciona
 - **Conta:** cadastro, login, logout e "Esqueci minha senha" (link por e-mail → tela de nova senha).
 - **Dados:** cada registro (receitas/despesas, metas, investimentos, dívidas, recorrências, tarefas, eventos, notas, projetos, áreas) é uma linha em `public.records`; os **orçamentos** e o plano de dívidas são linhas únicas (`budgets`, `debtPlan`). As categorias ficam definidas no código; o que você orça por categoria é salvo.

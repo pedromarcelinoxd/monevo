@@ -64,8 +64,10 @@ async function importBackup(file) {
 
 /* ---------- 3. OCULTAR VALORES ---------- */
 function setHide(on) {
-  document.body.classList.toggle('hide-values', on); $('#eye').textContent = on ? 'Mostrar valores' : 'Ocultar valores';
-  $('#eye').setAttribute('aria-pressed', String(on)); localStorage.setItem('caderno_hide', on ? '1' : '');
+  const eye = $('#eye'), label = on ? 'Mostrar valores (H)' : 'Ocultar valores (H)';
+  document.body.classList.toggle('hide-values', on); eye.innerHTML = icon(on ? 'eyeoff' : 'eye');
+  eye.setAttribute('aria-label', label); eye.title = label;
+  eye.setAttribute('aria-pressed', String(on)); localStorage.setItem('caderno_hide', on ? '1' : '');
 }
 
 /* ---------- 4. DUPLICAR LANÇAMENTO (cria uma cópia e já abre para editar) ---------- */

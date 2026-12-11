@@ -194,6 +194,8 @@ function planMonths(items, monthly, strat) {
 let sim = { id: null, rows: [] };
 function renderDebts() {
   const all = allDebts(), act = all.filter((x) => x.st !== 'arquivada');
+  // Sem dívidas: esconde números zerados e gráficos vazios; a tabela mostra como começar
+  const none = !all.length; document.querySelectorAll('#view-debts > .grid, #d-cards').forEach((el) => (el.hidden = none));
   const S = (f) => act.reduce((a, x) => a + f(x), 0), charged = S((x) => (x.d.charges || []).filter((c) => !c.voided).reduce((a, c) => a + c.amount, 0));
   const prevAcc = S((x) => { const p = ledger(x.d); return p.accI + p.accM; });
   const soon = act.filter((x) => x.nd && x.nd >= today() && dayDiff(today(), x.nd) <= 7), nxt = [...act.filter((x) => x.nd)].sort((a, b) => a.nd.localeCompare(b.nd))[0];
@@ -217,13 +219,14 @@ function renderDebtTable() {
   const rows = all.filter(({ d, st: s, nd }) => (st ? s === st : s !== 'arquivada') && (!ty || d.type === ty) && `${d.institution} ${d.name}`.toLowerCase().includes(q) && monthlyEq(d) >= mr
     && (!du || (nd && (du === 'atrasada' ? nd < today() : nd >= today() && dayDiff(today(), nd) <= +du))))
     .sort((a, b) => so === 'taxa' ? monthlyEq(b.d) - monthlyEq(a.d) : so === 'venc' ? (a.nd || '9').localeCompare(b.nd || '9') : b.L.bal - a.L.bal);
-  $('#d-table').innerHTML = '<tr><th>Instituição</th><th class="num">Saldo atualizado</th><th class="num">Taxa</th><th>Próx. venc.</th><th>Parcelas</th><th>Status</th><th></th></tr>' +
+  $('#d-table').innerHTML = '<tr><th>Instituição</th><th class="num">Saldo atualizado</th><th class="num">Taxa</th><th>Próx. venc.</th><th>Parcelas</th><th>Status</th><th><span class="sr">Ações</span></th></tr>' +
     (rows.map(({ d, L, st: s, nd }) => `<tr class="${s === 'atrasada' ? 'late' : ''}"><td><strong>${esc(d.institution)}</strong> ${maxRate > 0 && L.bal > 0.005 && monthlyEq(d) >= maxRate - 1e-9 && s !== 'arquivada' ? '<span class="badge vencido">Juros mais altos</span>' : ''}<br><small>${esc(d.name)} · ${d.type}</small></td>
       <td class="num">${brl(L.bal)}<br><small>Original ${brl(d.original)}</small></td><td class="num">${fmtPct(d.rate)}% ${d.ratePeriod === 'Diária' ? 'a.d.' : 'a.m.'}<br><small>${d.interestType}</small></td>
       <td>${nd ? fmtDate(nd) : '—'}</td><td>${L.paidParcels}/${L.n}</td><td><span class="badge ${D_CLS[s]}">${D_LABEL[s]}${s === 'atrasada' && L.paidTotal > 0 ? ' · parcial' : ''}</span></td>
-      <td>${L.bal > 0.005 && s !== 'arquivada' ? `<button class="mini" data-d="pay" data-id="${d.id}">Pagar</button> <button class="mini" data-d="chg" data-id="${d.id}">Encargo</button> ` : ''}<button class="mini" data-d="hist" data-id="${d.id}">Histórico</button> <button class="mini" data-d="edit" data-id="${d.id}">Editar</button>
-      <button class="mini del" data-d="${d.payments.length || (d.charges || []).length ? 'arch' : 'del'}" data-id="${d.id}">${d.payments.length || (d.charges || []).length ? (d.archived ? 'Reativar' : 'Arquivar') : 'Excluir'}</button></td></tr>`).join('')
-      || '<tr><td class="empty" colspan="7">Nenhuma dívida encontrada. Use “+ Nova dívida”.</td></tr>');
+      ${acts(L.bal > 0.005 && s !== 'arquivada' ? `<button class="mini go" data-d="pay" data-id="${d.id}">Pagar</button>` + ib('plus', 'Lançar encargo cobrado', `data-d="chg" data-id="${d.id}"`) : '',
+        ib('history', 'Histórico e movimentos', `data-d="hist" data-id="${d.id}"`), ib('edit', 'Editar', `data-d="edit" data-id="${d.id}"`),
+        d.payments.length || (d.charges || []).length ? ib(d.archived ? 'upload' : 'download', d.archived ? 'Reativar' : 'Arquivar', `data-d="arch" data-id="${d.id}"`) : ib('trash', 'Excluir', `data-d="del" data-id="${d.id}"`, 'del'))}</tr>`).join('')
+      || (DL().length ? empty(7, '<strong>Nada encontrado</strong>Nenhuma dívida combina com esses filtros.') : empty(7, '<strong>Nenhuma dívida cadastrada</strong>Cadastre empréstimos, financiamentos e cartões para ver o saldo atualizado com juros e montar um plano de quitação.', '<br><button class="btn" type="button" data-d-new>Nova dívida</button>')));
 }
 function renderPlan() {
   const p = (state.debtPlan ||= { monthly: 0, strategy: 'Avalanche' });
@@ -307,6 +310,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#p-monthly').addEventListener('input', (e) => { p().monthly = Math.max(+e.target.value || 0, 0); persistLocal(); renderPlan(); });
   $('#p-strat').addEventListener('input', (e) => { p().strategy = e.target.value; persistLocal(); renderPlan(); });
   document.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-d-new]')) return editDebt();
     const b = e.target.closest('[data-d]'); if (!b) return; const id = b.dataset.id, d = DL().find((x) => x.id === id);
     ({ pay: () => addPayment(id), chg: () => addCharge(id), hist: () => showHistory(id), edit: () => editDebt(id),
        void: () => voidRecord(id, b.dataset.k, b.dataset.rid),

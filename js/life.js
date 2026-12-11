@@ -35,11 +35,11 @@ function monthGrid(y, m, sel, big) {
   }
   return `<div class="mcal ${big ? 'big' : ''}">${h}</div>`;
 }
-const monthTitle = () => new Date(cal.y, cal.m, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+const monthTitle = () => cap(new Date(cal.y, cal.m, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }));
 /** Lista do dia: compromissos, tarefas e contas. */
 function dayHtml(d) {
   const rows = [
-    ...eventsOn(d).map((e) => `<li><span class="dot ev"></span><div><strong>${e.time ? e.time + ' · ' : ''}${esc(e.title)}</strong><small>${e.type}${e.repeat !== 'Nenhuma' ? ' · repete ' + e.repeat.toLowerCase() : ''}${e.notes ? ' · ' + esc(e.notes) : ''}</small></div><span class="acts"><button class="mini" data-l="editevent" data-id="${e.id}">Editar</button> <button class="mini del" data-l="delevent" data-id="${e.id}">Excluir</button></span></li>`),
+    ...eventsOn(d).map((e) => `<li><span class="dot ev"></span><div><strong>${e.time ? e.time + ' · ' : ''}${esc(e.title)}</strong><small>${e.type}${e.repeat !== 'Nenhuma' ? ' · repete ' + e.repeat.toLowerCase() : ''}${e.notes ? ' · ' + esc(e.notes) : ''}</small></div><span class="acts">${ib('edit', 'Editar compromisso', `data-l="editevent" data-id="${e.id}"`)}${ib('trash', 'Excluir compromisso', `data-l="delevent" data-id="${e.id}"`, 'del')}</span></li>`),
     ...tasksOn(d).map((t) => `<li>${checkbox(t)}<div class="${t.done ? 'done' : ''}"><strong>${esc(t.title)}</strong><small>Tarefa · prioridade ${t.priority.toLowerCase()}</small></div></li>`),
     ...billsOn(d).map((b) => `<li><span class="dot ${b.type === 'despesa' ? 'bill' : 'inc'}"></span><div><strong>${b.type === 'despesa' ? 'Pagar' : 'Receber'}: ${esc(b.desc)}</strong><small>${brl(remaining(b))}</small></div></li>`),
   ];
@@ -47,8 +47,8 @@ function dayHtml(d) {
 }
 function renderCalendar() {
   $('#c-title').textContent = monthTitle(); $('#c-grid').innerHTML = monthGrid(cal.y, cal.m, cal.sel, true);
-  $('#c-day-title').textContent = 'Agenda de ' + fmtDate(cal.sel);
-  $('#c-day').innerHTML = dayHtml(cal.sel) + '<div class="row"><button class="mini" data-l="addevent">+ Evento</button> <button class="mini" data-l="addtask">+ Tarefa</button></div>';
+  $('#c-day-title').textContent = cal.sel === today() ? 'Hoje' : new Date(cal.sel + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase());
+  $('#c-day').innerHTML = dayHtml(cal.sel) + `<div class="row"><button class="mini" data-l="addevent">${icon('plus')}Evento</button><button class="mini" data-l="addtask">${icon('plus')}Tarefa</button></div>`;
 }
 
 /* ---------- 3. INÍCIO ---------- */
@@ -58,14 +58,13 @@ function renderToday() {
   const T = LD('tasks'), open = T.filter((x) => !x.done), notes = LD('notes'), projs = LD('projects').filter((p) => p.status === 'Ativo');
   $('#t-greet').textContent = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   $('#t-quote').textContent = `“${QUOTES[now.getDate() % QUOTES.length]}”`;
-  $('#t-date').textContent = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  $('#t-week').textContent = `Semana ${isoWeek(now)} de ${now.getFullYear()}`;
   renderBalances(); // atualiza o saldo atual usado no card abaixo
   const bills = state.transactions.filter((x) => ['vencido', 'proximo'].includes(status(x)));
-  $('#t-cards').innerHTML = card('Tarefas', String(open.filter((x) => x.due && x.due <= t).length), 'pri', `<small>${T.filter((x) => x.done && x.doneAt === t).length} concluídas hoje</small>`) +
-    card('Compromissos', String(eventsOn(t).length), 'pri', '<small>hoje</small>') + card('Notas', String(notes.filter((n) => n.created >= wk[0]).length), 'pri', '<small>criadas na semana</small>') +
-    card('Projetos', String(projs.length), 'pri', '<small>ativos</small>') + card('Contas a vencer', String(bills.length), bills.length ? 'neg' : 'pos', `<small>${brl(openSum('vencido', 'proximo'))} em 7 dias ou atrasadas</small>`) +
-    card('Saldo atual', brl(lastBal.now), lastBal.now >= 0 ? 'pos' : 'neg', '<small>só o que já foi recebido e pago</small>');
+  const late = open.filter((x) => x.due && x.due < t).length;
+  $('#t-cards').innerHTML = card('Saldo atual', brl(lastBal.now), lastBal.now >= 0 ? '' : 'neg', '<small>Só o que já foi recebido e pago</small>') +
+    card('Contas a vencer', String(bills.length), bills.length ? 'warn' : '', `<small>${bills.length ? brl(openSum('vencido', 'proximo')) + ' em 7 dias ou atrasadas' : 'Nada vencendo em 7 dias'}</small>`) +
+    card('Tarefas para hoje', String(open.filter((x) => x.due && x.due <= t).length), late ? 'neg' : '', `<small>${late ? late + (late === 1 ? ' atrasada' : ' atrasadas') + ' · ' : ''}${T.filter((x) => x.done && x.doneAt === t).length} concluídas hoje</small>`) +
+    card('Compromissos hoje', String(eventsOn(t).length), '', `<small>Semana ${isoWeek(now)} · ${projs.length} ${projs.length === 1 ? 'projeto ativo' : 'projetos ativos'}</small>`);
   // Hoje em resumo: prioridades + agenda
   const prio = open.filter((x) => x.focus || (x.priority === 'Alta' && x.due && x.due <= t));
   const agenda = [...eventsOn(t).map((e) => `<li><small>${e.time || 'dia todo'}</small><span>${esc(e.title)}</span></li>`), ...billsOn(t).map((b) => `<li><small>${b.type === 'despesa' ? 'pagar' : 'receber'}</small><span>${esc(b.desc)} · ${brl(remaining(b))}</span></li>`)];
@@ -78,7 +77,7 @@ function renderToday() {
   $('#t-tabs').innerHTML = [['tasks', 'Tarefas'], ['events', 'Compromissos'], ['bills', 'Contas']].map(([k, n]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('');
   $('#t-upcoming').innerHTML = rows.length ? `<ul class="agenda plain">${rows.join('')}</ul>` : '<p class="hint">Nada previsto para os próximos 7 dias.</p>';
   // Calendário, notas, projetos, semana, áreas
-  $('#t-cal').innerHTML = `<div class="cal-h"><button type="button" data-l="calprev" aria-label="Mês anterior">‹</button><strong>${monthTitle()}</strong><button type="button" data-l="calnext" aria-label="Próximo mês">›</button></div>${monthGrid(cal.y, cal.m, cal.sel, false)}<p class="hint legend"><u class="ev"></u>compromisso <u class="tk"></u>tarefa <u class="bill"></u>conta <u class="inc"></u>receita</p>`;
+  $('#t-cal').innerHTML = `<div class="cal-h"><button type="button" data-l="calprev" aria-label="Mês anterior">${icon('left')}</button><strong>${monthTitle()}</strong><button type="button" data-l="calnext" aria-label="Próximo mês">${icon('right')}</button></div>${monthGrid(cal.y, cal.m, cal.sel, false)}<p class="hint legend"><u class="ev"></u>compromisso <u class="tk"></u>tarefa <u class="bill"></u>conta <u class="inc"></u>receita</p>`;
   $('#t-notes').innerHTML = [...notes].sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 3).map((n) => `<p class="mini-note"><strong>${esc(n.title)}</strong><small>${fmtDate(n.updated)}</small></p>`).join('') || '<p class="hint">Nenhuma nota recente.</p>';
   $('#t-projects').innerHTML = projs.map((p) => { const pr = projProgress(p); return `<p class="mini-note"><strong>${esc(p.name)}</strong><small>${pr.toFixed(0)}%</small></p>${bar(pr)}`; }).join('') || '<p class="hint">Nenhum projeto ativo.</p>';
   const wkTasks = T.filter((x) => wk.includes(x.due) || wk.includes(x.doneAt)), wkEv = wk.reduce((a, d) => a + eventsOn(d).length, 0);
@@ -93,20 +92,20 @@ function renderTasks() {
   const list = LD('tasks').filter((x) => x.title.toLowerCase().includes(q) && (!sel.value || x.project === sel.value)
     && (!st || (st === 'pendentes' ? !x.done : st === 'concluidas' ? x.done : !x.done && x.due && x.due < t)))
     .sort((a, b) => a.done - b.done || (a.due || '9').localeCompare(b.due || '9'));
-  $('#k-table').innerHTML = '<tr><th></th><th>Tarefa</th><th>Prazo</th><th>Prioridade</th><th></th></tr>' + (list.map((x) => `<tr class="${x.done ? 'void' : ''}"><td>${checkbox(x)}</td>
-    <td><strong>${esc(x.title)}</strong>${x.focus ? ' <span class="badge proximo">Foco do dia</span>' : ''}${x.project ? `<br><small>${esc(x.project)}</small>` : ''}</td><td>${dueBadge(x)}</td><td><span class="tag">${x.priority}</span></td>
-    <td><button class="mini" data-l="focus" data-id="${x.id}">${x.focus ? 'Tirar foco' : 'Foco'}</button> <button class="mini" data-l="edittask" data-id="${x.id}">Editar</button> <button class="mini del" data-l="deltask" data-id="${x.id}">Excluir</button></td></tr>`).join('')
-    || '<tr><td class="empty" colspan="5">Nenhuma tarefa por aqui. Use “+ Nova tarefa” ou a captura rápida no Início.</td></tr>');
+  $('#k-table').innerHTML = '<tr><th><span class="sr">Concluída</span></th><th>Tarefa</th><th>Prazo</th><th>Prioridade</th><th><span class="sr">Ações</span></th></tr>' + (list.map((x) => `<tr class="${x.done ? 'void' : ''}"><td>${checkbox(x)}</td>
+    <td class="desc"><strong>${esc(x.title)}</strong>${x.focus ? ' <span class="badge proximo">Foco do dia</span>' : ''}${x.project ? `<br><small>${esc(x.project)}</small>` : ''}</td><td>${dueBadge(x)}</td><td><span class="tag">${x.priority}</span></td>
+    ${acts(ib('star', x.focus ? 'Tirar do foco do dia' : 'Marcar como foco do dia', `data-l="focus" data-id="${x.id}" aria-pressed="${!!x.focus}"`), ib('edit', 'Editar', `data-l="edittask" data-id="${x.id}"`), ib('trash', 'Excluir', `data-l="deltask" data-id="${x.id}"`, 'del'))}</tr>`).join('')
+    || empty(5, q || st || sel.value ? '<strong>Nada encontrado</strong>Nenhuma tarefa combina com a busca ou o filtro.' : '<strong>Nenhuma tarefa por aqui</strong>Crie uma tarefa ou use a captura rápida no Início.', q || st || sel.value ? '' : '<br><button class="btn" data-l="addtask">Nova tarefa</button>'));
 }
 
 /* ---------- 5. PROJETOS E ÁREAS ---------- */
 const projProgress = (p) => { const l = LD('tasks').filter((x) => x.project === p.name); return l.length ? (l.filter((x) => x.done).length / l.length) * 100 : 0; };
 function renderProjects() {
-  $('#p-areas').innerHTML = areas().map((a) => `<span class="chip">${esc(a.name)}<small>${LD('projects').filter((p) => p.area === a.name).length} projeto(s)</small><button type="button" class="x" data-l="delarea" data-id="${a.id}" aria-label="Remover área ${esc(a.name)}">×</button></span>`).join('');
+  $('#p-areas').innerHTML = areas().map((a) => `<span class="chip">${esc(a.name)}<small>${LD('projects').filter((p) => p.area === a.name).length} projeto(s)</small><button type="button" class="x" data-l="delarea" data-id="${a.id}" aria-label="Remover área ${esc(a.name)}" title="Remover área">${icon('x')}</button></span>`).join('');
   $('#p-cards').innerHTML = LD('projects').map((p) => { const pr = projProgress(p), l = LD('tasks').filter((x) => x.project === p.name);
     return card(esc(p.name), `${pr.toFixed(0)}%`, p.status === 'Concluído' ? 'pos' : p.status === 'Pausado' ? 'warn' : 'pri',
       `${bar(pr)}<small>${esc(p.area || 'Sem área')} · ${p.status}${p.deadline ? ' · prazo ' + fmtDate(p.deadline) : ''} · ${l.filter((x) => x.done).length}/${l.length} tarefas</small>
-       <div class="row"><button class="mini" data-l="editproject" data-id="${p.id}">Editar</button><button class="mini del" data-l="delproject" data-id="${p.id}">Excluir</button></div>`); }).join('') || '<p class="hint">Nenhum projeto ainda. Crie o primeiro em “+ Novo projeto”.</p>';
+       <div class="card-acts"><span style="flex:1"></span>${ib('edit', 'Editar projeto', `data-l="editproject" data-id="${p.id}"`)}${ib('trash', 'Excluir projeto', `data-l="delproject" data-id="${p.id}"`, 'del')}</div>`).replace('class="card ', 'class="card proj '); }).join('') || '<div class="card empty-card"><strong>Nenhum projeto ainda</strong><p class="hint">Projetos juntam tarefas com um objetivo, como “Mudar de apartamento” ou “Terminar o TCC”. O progresso sobe conforme as tarefas são concluídas.</p><button class="btn" data-l="addproject">Novo projeto</button></div>';
 }
 
 /* ---------- 6. NOTAS ---------- */
@@ -114,11 +113,10 @@ function renderNotes() {
   const sel = $('#n-tag'), prev = sel.value, q = $('#n-q').value.toLowerCase(), tags = [...new Set(LD('notes').map((n) => n.tag).filter(Boolean))];
   sel.innerHTML = '<option value="">Todas as etiquetas</option>' + tags.map((x) => `<option>${esc(x)}</option>`).join(''); sel.value = tags.includes(prev) ? prev : '';
   const list = LD('notes').filter((n) => `${n.title} ${n.body}`.toLowerCase().includes(q) && (!sel.value || n.tag === sel.value)).sort((a, b) => (b.pinned || 0) - (a.pinned || 0) || b.updated.localeCompare(a.updated));
-  $('#n-list').innerHTML = list.map((n) => `<div class="panel note">
-    <h3>${esc(n.title)} ${n.pinned ? '<span class="badge proximo">Fixada</span>' : ''}</h3><p>${esc(n.body.slice(0, 240)).replace(/\n/g, '<br>')}${n.body.length > 240 ? '…' : ''}</p>
-    <small>${n.tag ? '#' + esc(n.tag) + ' · ' : ''}atualizada em ${fmtDate(n.updated)}</small>
-    <div class="row"><button class="mini" data-l="pin" data-id="${n.id}">${n.pinned ? 'Desafixar' : 'Fixar'}</button><button class="mini" data-l="editnote" data-id="${n.id}">Editar</button><button class="mini del" data-l="delnote" data-id="${n.id}">Excluir</button></div></div>`).join('')
-    || '<p class="hint">Nenhuma nota encontrada.</p>';
+  $('#n-list').innerHTML = list.map((n) => `<div class="panel note ${n.pinned ? 'pinned' : ''}">
+    <h3>${n.pinned ? `<span class="note-pin" title="Fixada">${icon('pin')}</span>` : ''}${esc(n.title)}</h3>${n.body ? `<p>${esc(n.body.slice(0, 240)).replace(/\n/g, '<br>')}${n.body.length > 240 ? '…' : ''}</p>` : ''}
+    <div class="note-f"><small>${n.tag ? '#' + esc(n.tag) + ' · ' : ''}${fmtDate(n.updated)}</small><span class="acts">${ib('pin', n.pinned ? 'Desafixar' : 'Fixar no topo', `data-l="pin" data-id="${n.id}" aria-pressed="${!!n.pinned}"`)}${ib('edit', 'Editar nota', `data-l="editnote" data-id="${n.id}"`)}${ib('trash', 'Excluir nota', `data-l="delnote" data-id="${n.id}"`, 'del')}</span></div></div>`).join('')
+    || (q || sel.value ? '<p class="hint">Nenhuma nota encontrada para essa busca.</p>' : '<div class="card empty-card"><strong>Nenhuma nota ainda</strong><p class="hint">Anote ideias, listas e lembretes. Use etiquetas para agrupar e fixe as importantes no topo.</p><button class="btn" data-l="addnote">Nova nota</button></div>');
 }
 
 /* ---------- 7. FORMULÁRIOS ---------- */
