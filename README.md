@@ -1,7 +1,15 @@
-# Caderno de Contas — gestor financeiro com nuvem
+# Monevo — finanças e organização pessoal
 
 HTML + CSS + JavaScript puros (sem build). Dados na nuvem com **Supabase** (PostgreSQL + Auth) e hospedagem na **Vercel**.
 Sem configurar o Supabase, o app funciona como antes: 100% local, salvando no navegador.
+
+## Programa para Windows (sem servidor)
+O app também roda como programa de computador (Electron): abre pelo atalho, funciona sem internet e **salva os dados em um arquivo do PC**.
+
+- **Instalar:** rode `dist\Monevo-Setup-1.0.0.exe`. Ele cria atalhos na Área de Trabalho e no Menu Iniciar.
+- **Onde ficam os dados:** `Documentos\Monevo\dados.json`. Uma cópia de segurança por dia vai para `backups` (as 30 mais recentes). Se o arquivo se corromper, o app recupera a cópia mais recente. Em Configurações e dados há o botão “Abrir pasta dos dados”.
+- **Trazer os dados do navegador:** no navegador, Configurações e dados → Exportar backup; no programa, Importar backup.
+- **Gerar o instalador de novo** (depois de mudar o código): `npm install` e depois `npm run dist`. Para abrir sem instalar: `npm start`.
 
 ```
 index.html · css/style.css · js/*.js
@@ -11,6 +19,10 @@ supabase/schema.sql   ← tabela + RLS + realtime (rode uma vez)
 supabase/verify_rls.sql  ← teste de isolamento entre usuários (opcional)
 vercel.json           ← cabeçalhos de segurança (CSP etc.)
 tests/cloud.test.js   ← testes automáticos (node tests/cloud.test.js)
+desktop/main.js       ← programa para Windows: janela e arquivo de dados
+js/desktop.js         ← liga o localStorage ao arquivo de dados (só no programa)
+vendor/               ← Chart.js e fonte Manrope locais (npm run vendor)
+tests/desktop.test.js ← testes do programa (npm run test:desktop)
 ```
 
 ## 1) Supabase (≈ 5 min)
@@ -56,6 +68,8 @@ O `vercel.json` já aplica CSP e outros cabeçalhos de segurança (libera apenas
 
 ## Testes
 `node tests/cloud.test.js` (sem internet): usa um Supabase simulado e verifica cadastro/login/recuperação de senha, persistência, sincronização entre dois aparelhos (realtime, exclusão, conflito), isolamento por usuário (RLS), migração, erros de rede, recorrências sem duplicar e backup. O teste real contra o seu projeto é: criar duas contas, abrir em dois navegadores e conferir.
+
+`npm run test:desktop` abre o programa numa pasta temporária e verifica: arquivo de dados criado, gráficos e fonte sem internet, dados e preferências voltando do arquivo ao reabrir, edição salva antes de fechar, backup diário e nenhuma requisição para a internet.
 
 ## Limpeza opcional
 ```sql

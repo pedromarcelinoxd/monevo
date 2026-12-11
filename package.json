@@ -1,0 +1,53 @@
+{
+  "name": "monevo",
+  "productName": "Monevo",
+  "version": "1.0.0",
+  "description": "Gestão financeira e organização pessoal, 100% no seu computador.",
+  "main": "desktop/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "vendor": "node desktop/vendor.js",
+    "test": "node tests/cloud.test.js",
+    "test:desktop": "electron tests/desktop.test.js",
+    "dist": "npm run vendor && electron-builder --win nsis",
+    "pack": "npm run vendor && electron-builder --win dir"
+  },
+  "build": {
+    "appId": "local.monevo",
+    "productName": "Monevo",
+    "directories": {
+      "output": "dist",
+      "buildResources": "desktop/build"
+    },
+    "files": [
+      "index.html",
+      "css/**",
+      "js/**",
+      "vendor/**",
+      "desktop/main.js",
+      "desktop/preload.js",
+      "desktop/build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "desktop/build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Monevo",
+      "artifactName": "Monevo-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "@fontsource/manrope": "^5.3.2",
+    "chart.js": "^4.4.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}
