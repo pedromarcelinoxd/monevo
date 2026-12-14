@@ -72,11 +72,15 @@ export function buildClaraAiContext(data: FinanceData, today = localDate()) {
   return lines.join("\n");
 }
 
-/** Pergunta à IA no servidor. Sem chave ou com falha, devolve null. */
+/**
+ * Pergunta à IA no servidor. A resposta chega aos pedaços: `onText` recebe o
+ * texto acumulado a cada pedaço. Sem chave ou com falha, devolve null.
+ */
 export async function askClaraAi(
   message: string,
   context: string,
   history: ClaraAiTurn[],
+  onText?: (text: string) => void,
 ): Promise<string | null> {
   try {
     const res = await fetch("/api/clara/chat", {
@@ -84,9 +88,18 @@ export async function askClaraAi(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message, context, history }),
     });
-    if (!res.ok) return null;
-    const body = (await res.json()) as { reply?: unknown };
-    return typeof body.reply === "string" && body.reply.trim() ? body.reply : null;
+    if (!res.ok || !res.body) return null;
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      if (text.trim()) onText?.(text.trimStart());
+    }
+    text = (text + decoder.decode()).trim();
+    return text || null;
   } catch {
     return null;
   }

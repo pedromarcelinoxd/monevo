@@ -7,6 +7,7 @@ import { completeGoalWithAgentCursor } from "@/lib/clara-agent-cursor";
 import { previewSidebarAgentPress } from "@/lib/clara-agent-sidebar-press";
 import {
   appendClaraChatMessages,
+  getClaraChatMessages,
   getClaraAgentStore,
   setClaraChatMessages,
   setClaraLastUndo,
@@ -133,6 +134,14 @@ export function useClaraAgentChat({
             .map((row) => row.text)
             .slice(-6),
         });
+        // Resposta da IA aparece aos pedaços numa mensagem que vai crescendo.
+        let streamedId: string | null = null;
+        const setStreamText = (id: string, value: string) =>
+          setClaraChatMessages(
+            getClaraChatMessages().map((row) =>
+              row.id === id ? { ...row, text: value } : row,
+            ),
+          );
         if (result.fallback) {
           const aiReply = await askClaraAi(
             text,
@@ -141,16 +150,32 @@ export function useClaraAgentChat({
               .filter((row) => row.role === "user" || row.role === "assistant")
               .map((row) => ({ role: row.role as "user" | "assistant", text: row.text }))
               .slice(-12),
+            (partial) => {
+              if (streamedId) {
+                setStreamText(streamedId, partial);
+                return;
+              }
+              streamedId = nextId();
+              setClaraPending(false);
+              appendClaraChatMessages({
+                id: streamedId,
+                role: "assistant",
+                text: partial,
+              });
+            },
           );
           if (aiReply) result = { reply: aiReply };
         }
-        const assistantMessage: ClaraChatMessage = {
-          id: nextId(),
-          role: "assistant",
-          text: result.reply,
-          card: result.card,
-        };
-        appendClaraChatMessages(assistantMessage);
+        if (streamedId) {
+          setStreamText(streamedId, result.reply);
+        } else {
+          appendClaraChatMessages({
+            id: nextId(),
+            role: "assistant",
+            text: result.reply,
+            card: result.card,
+          });
+        }
 
         const changingView = Boolean(
           result.view && result.view !== currentView,

@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
   const ai = new GoogleGenAI({ apiKey });
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
   const ask = (fast: boolean) =>
-    ai.models.generateContent({
+    ai.models.generateContentStream({
       model,
       contents,
       config: {
@@ -78,18 +78,22 @@ export async function POST(request: NextRequest) {
         ...(fast ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
       },
     });
+
+  const started = Date.now();
+  let retried = false;
+  let chunks: AsyncGenerator<{ text?: string }>;
+  let first: IteratorResult<{ text?: string }>;
   try {
-    let response;
     try {
-      response = await ask(true);
+      chunks = await ask(true);
+      first = await chunks.next();
     } catch (error) {
       // Modelo sem suporte ao nível mínimo de raciocínio: tenta sem ele.
-      if (error instanceof ApiError && error.status === 400) response = await ask(false);
-      else throw error;
+      if (!(error instanceof ApiError && error.status === 400)) throw error;
+      retried = true;
+      chunks = await ask(false);
+      first = await chunks.next();
     }
-    const reply = (response.text ?? "").replace(/—/g, ",").trim();
-    if (!reply) return NextResponse.json({ error: "Resposta vazia." }, { status: 502 });
-    return NextResponse.json({ reply });
   } catch (error) {
     if (error instanceof ApiError) {
       console.error("niko chat:", error.status, error.message);
@@ -100,4 +104,25 @@ export async function POST(request: NextRequest) {
     console.error("niko chat:", error);
     return NextResponse.json({ error: "Falha na IA." }, { status: 502 });
   }
+  const firstMs = Date.now() - started;
+
+  // Manda o texto aos pedaços, assim que o Gemini escreve.
+  const encoder = new TextEncoder();
+  const clean = (text: string | undefined) => (text ?? "").replace(/—/g, ",");
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        if (!first.done) controller.enqueue(encoder.encode(clean(first.value.text)));
+        for await (const chunk of chunks) controller.enqueue(encoder.encode(clean(chunk.text)));
+      } catch (error) {
+        console.error("niko chat (meio da resposta):", error);
+      } finally {
+        console.info(`niko chat: ${model} primeiro trecho ${firstMs} ms, total ${Date.now() - started} ms${retried ? ", sem raciocínio mínimo" : ""}`);
+        controller.close();
+      }
+    },
+  });
+  return new Response(stream, {
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+  });
 }
