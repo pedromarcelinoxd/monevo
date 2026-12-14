@@ -6,7 +6,7 @@ import { ClaraMark } from "@/components/clara-mark";
 import { cn } from "@/lib/utils";
 
 export const CLARA_AGENT_GREETING =
-  "Oi meu amor! Tá economizando certinho?";
+  "Oi! Pergunte do seu saldo, gastos ou contas.";
 
 const BUBBLE_DELAY_MS = 160;
 const TYPE_START_MS = 420;
