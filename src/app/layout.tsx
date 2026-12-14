@@ -6,6 +6,7 @@ import { DESKTOP_CHROME_BOOT_SCRIPT } from "@/lib/clara-desktop";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 import "./tuffui.css";
+import "./monevo.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,7 +14,7 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "Clara · Finanças pessoais",
+  title: "Monevo · Finanças e organização pessoal",
   description: "Controle de entradas, saídas, investimentos e metas.",
 };
 

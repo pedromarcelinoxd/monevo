@@ -12,7 +12,15 @@ import {
   ArrowsClockwise,
   ArrowsLeftRight,
   Bank,
+  Briefcase,
   CalendarDots,
+  ChartBar,
+  ChartPieSlice,
+  ChatText,
+  CheckCircle,
+  House,
+  Receipt,
+  Scales,
   CaretDown,
   ChatCircle,
   Eye,
@@ -39,7 +47,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ClaraMark } from "./clara-mark";
-import { ClaraType } from "./clara-type";
 import { ClaraAgentFloat } from "./clara-agent-float";
 import { ClaraAgentView } from "./clara-agent-view";
 import { ClaraAgentVoiceOverlay } from "./clara-agent-voice-overlay";
@@ -49,7 +56,7 @@ import {
   restoreClaraAgentInline,
 } from "@/lib/clara-chat-session";
 import dynamic from "next/dynamic";
-import type { FormState, Mutate } from "./finance-form";
+import type { FormState, Mutate, MutateResult } from "./finance-form";
 const FinanceForm = dynamic(() =>
   import("./finance-form").then((module) => module.FinanceForm),
 );
@@ -86,6 +93,20 @@ import {
   CategoriesHeader,
 } from "./finance-views";
 import { RecurringView } from "./finance-recurring";
+import {
+  BillsView,
+  BudgetView,
+  DebtsView,
+  PiggiesSection,
+  ReportsView,
+} from "./monevo-finance";
+import {
+  AgendaView,
+  NotesView,
+  ProjectsView,
+  TasksView,
+  TodayView,
+} from "./monevo-life";
 import { CommandTrigger } from "./finance-command-trigger";
 const FinanceCommandBar = dynamic(() =>
   import("./finance-command").then((module) => module.FinanceCommandBar),
@@ -99,9 +120,19 @@ import {
   shiftAppPeriod,
 } from "@/lib/analytics";
 import { mountClaraAgentTools } from "@/lib/clara-agent-bridge";
+import type { ClaraView } from "@/lib/clara-mock-agent";
 import type { FinanceData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 export type View =
+  | "today"
+  | "agenda"
+  | "tasks"
+  | "projects"
+  | "notes"
+  | "bills"
+  | "budget"
+  | "debts"
+  | "reports"
   | "dashboard"
   | "transactions"
   | "recurring"
@@ -115,23 +146,56 @@ const navigationSections = [
     id: "principal",
     label: "Principal",
     items: [
+      { id: "today", label: "Início", icon: House },
       { id: "dashboard", label: "Visão geral", icon: SquaresFour },
       { id: "clara", label: "Conversar", icon: ChatCircle },
+    ],
+  },
+  {
+    id: "financas",
+    label: "Finanças",
+    items: [
       { id: "transactions", label: "Lançamentos", icon: ArrowsLeftRight },
+      { id: "bills", label: "Contas a pagar", icon: Receipt },
       { id: "recurring", label: "Recorrentes", icon: CalendarDots },
+      { id: "budget", label: "Orçamento", icon: ChartPieSlice },
+      { id: "debts", label: "Dívidas", icon: Scales },
       { id: "investments", label: "Investimentos", icon: Plant },
       { id: "goals", label: "Metas", icon: Target },
+      { id: "reports", label: "Relatórios", icon: ChartBar },
+    ],
+  },
+  {
+    id: "pessoal",
+    label: "Organização pessoal",
+    items: [
+      { id: "agenda", label: "Agenda", icon: CalendarDots },
+      { id: "tasks", label: "Tarefas", icon: CheckCircle },
+      { id: "projects", label: "Projetos e áreas", icon: Briefcase },
+      { id: "notes", label: "Notas", icon: ChatText },
     ],
   },
   {
     id: "organizacao",
-    label: "Organização",
+    label: "Configurações",
     items: [
       { id: "accounts", label: "Contas", icon: Bank },
       { id: "categories", label: "Categorias", icon: Tag },
     ],
   },
 ] as const;
+/** Telas portadas do Monevo 2 (têm os próprios botões de ação). */
+const MONEVO_VIEWS: View[] = ["today", "agenda", "tasks", "projects", "notes", "bills", "budget", "debts", "reports"];
+const VIEW_TITLES: Partial<Record<View, string>> = {
+  agenda: "Agenda",
+  tasks: "Tarefas",
+  projects: "Projetos e áreas",
+  notes: "Notas",
+  bills: "Contas a pagar e a receber",
+  budget: "Orçamento",
+  debts: "Dívidas",
+  reports: "Relatórios",
+};
 const subscribePreferences = (callback: () => void) => {
   window.addEventListener("storage", callback);
   window.addEventListener("clara-preferences", callback);
@@ -182,7 +246,7 @@ function useClaraTheme() {
 }
 
 export function FinanceApp() {
-  const [view, setView] = useState<View>("dashboard"),
+  const [view, setView] = useState<View>("today"),
     [data, setData] = useState<FinanceData | null>(null);
   const [theme, saveTheme] = useClaraTheme();
   const [demoEnabled, saveDemoEnabled] = usePreference(
@@ -293,6 +357,14 @@ export function FinanceApp() {
         event.preventDefault();
         if (prefix === "g") {
           if (key === "v") navigate("dashboard");
+          else if (key === "h") navigate("today");
+          else if (key === "t") navigate("tasks");
+          else if (key === "n") navigate("notes");
+          else if (key === "p") navigate("bills");
+          else if (key === "o") navigate("budget");
+          else if (key === "d") navigate("debts");
+          else if (key === "e") navigate("reports");
+          else if (key === "s") navigate("agenda");
           else if (key === "l") navigate("transactions");
           else if (key === "r") navigate("recurring");
           else if (key === "i") navigate("investments");
@@ -353,6 +425,25 @@ export function FinanceApp() {
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [commandOpen, form, syncing, mode]);
+  // Primeira abertura com dados pessoais: traz os dados do Monevo 2 (Documentos\Monevo\dados.json)
+  const autoImportTried = useRef(false);
+  useEffect(() => {
+    if (mode !== "personal" || autoImportTried.current) return;
+    autoImportTried.current = true;
+    fetch("/api/import/monevo?mode=personal", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ auto: true }),
+    })
+      .then((response) => response.json())
+      .then((result) => {
+        if (result && result.skipped === false) {
+          toast.success(result.message || "Dados do Monevo 2 importados.");
+          setRefresh((v) => v + 1);
+        }
+      })
+      .catch(() => undefined);
+  }, [mode]);
   useEffect(() => {
     const controller = new AbortController();
     fetch(`/api/data?mode=${mode}`, { signal: controller.signal })
@@ -396,7 +487,9 @@ export function FinanceApp() {
   };
   const mutate: Mutate = useCallback(
     async (resource, body, method = "POST", options) => {
-      const response = await fetch(`/api/manage/${resource}?mode=${mode}`, {
+      const endpoint =
+        resource === "items" ? "/api/items" : `/api/manage/${resource}`;
+      const response = await fetch(`${endpoint}?mode=${mode}`, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -404,8 +497,9 @@ export function FinanceApp() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       setRefresh((v) => v + 1);
-      if (options?.silent) return;
-      toast.success(method === "DELETE" ? "Registro excluído." : "Salvo.");
+      if (!options?.silent)
+        toast.success(method === "DELETE" ? "Registro excluído." : "Salvo.");
+      return result as MutateResult;
     },
     [mode],
   );
@@ -515,15 +609,39 @@ export function FinanceApp() {
   const firstContentPaint = Boolean(props) && !contentReadyRef.current;
   if (props) contentReadyRef.current = true;
   const animateEnter = Boolean(props) && !firstContentPaint && viewChanged;
+  const monevoView = MONEVO_VIEWS.includes(view);
+  // A Clara (assistente) conhece as telas do Clara; nas do Monevo ela age como na Visão geral
+  const claraView: ClaraView = monevoView ? "dashboard" : (view as ClaraView);
   const mainContent = props ? (
-    view === "dashboard" ? (
+    view === "today" ? (
+      <TodayView {...props} />
+    ) : view === "agenda" ? (
+      <AgendaView {...props} />
+    ) : view === "tasks" ? (
+      <TasksView {...props} />
+    ) : view === "projects" ? (
+      <ProjectsView {...props} />
+    ) : view === "notes" ? (
+      <NotesView {...props} />
+    ) : view === "bills" ? (
+      <BillsView {...props} />
+    ) : view === "budget" ? (
+      <BudgetView {...props} />
+    ) : view === "debts" ? (
+      <DebtsView {...props} />
+    ) : view === "reports" ? (
+      <ReportsView {...props} />
+    ) : view === "dashboard" ? (
       <DashboardView {...props} />
     ) : view === "transactions" ? (
       <TransactionsView {...props} />
     ) : view === "recurring" ? (
       <RecurringView {...props} />
     ) : view === "investments" ? (
-      <InvestmentsView {...props} />
+      <>
+        <InvestmentsView {...props} />
+        <PiggiesSection {...props} />
+      </>
     ) : view === "goals" ? (
       <GoalsView {...props} />
     ) : view === "categories" ? (
@@ -565,11 +683,11 @@ export function FinanceApp() {
               <div className="brand-row">
                 <button
                   className="brand"
-                  onClick={() => navigate("dashboard")}
-                  aria-label="Clara, página inicial"
+                  onClick={() => navigate("today")}
+                  aria-label="Monevo, página inicial"
                 >
                   <ClaraMark className="brand-mark" />
-                  <ClaraType className="brand-type" />
+                  <span className="brand-type monevo-wordmark">monevo</span>
                 </button>
                 <button
                   className="icon-button privacy-toggle"
@@ -654,7 +772,7 @@ export function FinanceApp() {
               />
               <a
                 className="icon-button sidebar-help"
-                href="https://github.com/cesaroeduardo/clara-finance"
+                href="https://github.com/pedromarcelinoxd/monevo"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Abrir projeto no GitHub"
@@ -681,7 +799,10 @@ export function FinanceApp() {
                 <div
                   className={`page-heading-start${view === "accounts" || view === "categories" ? " organization-menu" : ""}`}
                 >
-                  {["dashboard", "transactions", "recurring"].includes(view) ? (
+                  {monevoView && VIEW_TITLES[view] ? (
+                    <h1 className="monevo-title">{VIEW_TITLES[view]}</h1>
+                  ) : null}
+                  {["dashboard", "transactions", "recurring", "budget", "reports"].includes(view) ? (
                     <PeriodPicker
                       period={period}
                       direction={monthDirection}
@@ -689,7 +810,7 @@ export function FinanceApp() {
                       onShift={changeMonth}
                     />
                   ) : null}
-                  {view !== "accounts" && view !== "categories" && (
+                  {view !== "accounts" && view !== "categories" && !monevoView && (
                     <div className="category-filter">
                       <FieldSelect
                         aria-label="Filtrar por categoria"
@@ -742,9 +863,15 @@ export function FinanceApp() {
                     </Button>
                   </div>
                 )}
+                {monevoView && mode === "demo" ? (
+                  <div className="page-heading-actions">
+                    <DemoStatusTag onClick={() => navigate("accounts")} />
+                  </div>
+                ) : null}
                 {view !== "accounts" &&
                   view !== "categories" &&
-                  view !== "goals" && (
+                  view !== "goals" &&
+                  !monevoView && (
                     <div className="page-heading-actions">
                       {mode === "demo" ? (
                         <DemoStatusTag onClick={() => navigate("accounts")} />
@@ -927,13 +1054,13 @@ export function FinanceApp() {
             <>
               <ClaraAgentFloat
                 data={data}
-                currentView={view}
+                currentView={claraView}
                 onNavigate={navigate}
                 mutate={mutate}
               />
               <ClaraAgentVoiceOverlay
                 data={data}
-                currentView={view}
+                currentView={claraView}
                 onNavigate={navigate}
                 mutate={mutate}
               />

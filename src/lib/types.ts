@@ -128,4 +128,123 @@ export type FinanceData = {
   plans: Record<string, PlanSettings>;
   pluggyConfigured: boolean;
   updatedAt: string;
+  /** Módulos do Monevo (tarefas, notas, dívidas, cofrinhos...). */
+  items?: MonevoItems;
 };
+
+/* ===== Monevo: organização pessoal e módulos financeiros extras =====
+   Guardados na tabela `items` (um JSON por registro). Valores em centavos. */
+export type TaskPriority = "Alta" | "Média" | "Baixa";
+export type Task = {
+  id: string;
+  title: string;
+  due: string;
+  priority: TaskPriority;
+  project: string;
+  focus: boolean;
+  done: boolean;
+  doneAt: string;
+};
+export type EventRepeat = "Nenhuma" | "Diária" | "Semanal" | "Mensal";
+export type CalendarEvent = {
+  id: string;
+  title: string;
+  type: "Evento" | "Reunião";
+  date: string;
+  time: string;
+  repeat: EventRepeat;
+  notes: string;
+};
+export type Area = { id: string; name: string };
+export type ProjectStatus = "Ativo" | "Pausado" | "Concluído";
+export type Project = {
+  id: string;
+  name: string;
+  area: string;
+  status: ProjectStatus;
+  deadline: string;
+};
+export type Note = {
+  id: string;
+  title: string;
+  body: string;
+  tag: string;
+  pinned: boolean;
+  created: string;
+  updated: string;
+};
+/** Teto mensal de gastos por categoria. */
+export type Budget = { id: string; category: string; amount: number };
+export type DebtPayment = {
+  id: string;
+  date: string;
+  amount: number;
+  method: string;
+  note: string;
+  voided?: boolean;
+  voidedAt?: string;
+};
+export type DebtCharge = {
+  id: string;
+  date: string;
+  amount: number;
+  kind: "Juros" | "Multa/encargos";
+  note: string;
+  voided?: boolean;
+};
+export type Debt = {
+  id: string;
+  institution: string;
+  name: string;
+  type: string;
+  original: number;
+  start: string;
+  due: string;
+  installments: number;
+  instValue: number;
+  rate: number;
+  ratePeriod: "Mensal" | "Diária";
+  interestType: "Simples" | "Composto";
+  fine: number;
+  lateRate: number;
+  priority: number;
+  archived?: boolean;
+  payments: DebtPayment[];
+  charges: DebtCharge[];
+  audit: { date: string; text: string }[];
+};
+export type DebtPlan = {
+  id: string;
+  monthly: number;
+  strategy: "Avalanche" | "Bola de neve" | "Prioridade";
+};
+export type PiggyMove = {
+  id: string;
+  date: string;
+  kind: "in" | "out" | "yield";
+  amount: number;
+  note: string;
+  /** Lançamento de transferência ligado (guardar/resgatar). */
+  txId?: string;
+};
+export type Piggy = {
+  id: string;
+  name: string;
+  bank: string;
+  rate: string;
+  goal: number;
+  created: string;
+  moves: PiggyMove[];
+};
+export type MonevoItems = {
+  tasks: Task[];
+  events: CalendarEvent[];
+  areas: Area[];
+  projects: Project[];
+  notes: Note[];
+  budgets: Budget[];
+  debts: Debt[];
+  debtPlan: DebtPlan[];
+  piggies: Piggy[];
+};
+export type ItemCollection = keyof MonevoItems;

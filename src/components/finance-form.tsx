@@ -51,7 +51,9 @@ export type Mutate = (
   body: Record<string, unknown>,
   method?: string,
   options?: MutateOptions,
-) => Promise<void>;
+) => Promise<MutateResult>;
+/** Resposta da API (o id do registro criado, por exemplo). */
+export type MutateResult = { ok?: boolean; id?: string } | void;
 export function FinanceForm({
   form,
   data,
