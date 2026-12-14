@@ -1,0 +1,791 @@
+/* =====================================================================
+   Monevo: telas portadas do Monevo 2 (Início, Agenda, Tarefas, Projetos,
+   Notas, Contas a pagar, Orçamento, Dívidas, Cofrinhos, Relatórios).
+   Usa os mesmos tokens e superfícies do Clara.
+   ===================================================================== */
+.monevo-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+.monevo-section,
+.main-content .chart-card,
+.monevo-two,
+.monevo-three,
+.monevo-alerts {
+  margin-bottom: 16px;
+}
+.monevo-section .tuff-finance-body {
+  padding: 4px 6px 8px;
+}
+.summary-grid.monevo-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.monevo-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.monevo-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.monevo-two > .monevo-section,
+.monevo-three > .monevo-section {
+  margin-bottom: 0;
+}
+.monevo-hint {
+  margin: 8px 12px;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+.monevo-sub {
+  margin: 10px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--muted-foreground);
+}
+.muted {
+  color: var(--muted-foreground);
+}
+.text-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.positive {
+  color: var(--success);
+}
+.negative {
+  color: var(--destructive);
+}
+
+/* ---------- Barra de ferramentas e busca ---------- */
+.monevo-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 10px;
+}
+.monevo-search {
+  position: relative;
+  flex: 1 1 220px;
+  max-width: 340px;
+}
+.monevo-search > svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.monevo-search input {
+  padding-left: 30px;
+}
+
+/* ---------- Listas ---------- */
+.monevo-list,
+.monevo-agenda,
+.monevo-plain,
+.monevo-mini,
+.monevo-moves,
+.monevo-budget,
+.monevo-alerts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.monevo-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--divider-top, var(--border));
+}
+.monevo-row:last-child {
+  border-bottom: 0;
+}
+.monevo-row-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+}
+button.monevo-row-main:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.monevo-row-main strong {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.monevo-row-main small,
+.monevo-num small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.monevo-row-main.done strong,
+.monevo-row.is-done .monevo-row-main strong {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+.monevo-num {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.monevo-row .amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.monevo-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.monevo-group + .monevo-group {
+  margin-top: 6px;
+}
+.monevo-group-title {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 12px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--muted-foreground);
+}
+.monevo-group-title span {
+  font-variant-numeric: tabular-nums;
+}
+.monevo-empty {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 22px 14px;
+}
+.monevo-empty strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.monevo-empty p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+.monevo-alerts {
+  display: grid;
+  gap: 6px;
+}
+.monevo-alerts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+.monevo-alerts li.negative {
+  color: inherit;
+  background: color-mix(in srgb, var(--destructive) 11%, transparent);
+}
+.monevo-alerts li svg {
+  flex: none;
+}
+.monevo-alerts li.negative svg {
+  color: var(--destructive);
+}
+
+/* ---------- Tarefas ---------- */
+.monevo-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1.5px solid var(--input);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--primary-foreground);
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.monevo-check:hover {
+  border-color: var(--foreground);
+}
+.monevo-check.is-done {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+.is-on {
+  color: var(--warning) !important;
+}
+
+/* ---------- Agenda ---------- */
+.monevo-agenda li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+}
+.monevo-agenda .dot,
+.monevo-cal u,
+.monevo-legend u {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  text-decoration: none;
+}
+.monevo-agenda .dot {
+  width: 9px;
+  height: 9px;
+  margin: 0 5px;
+}
+.ev {
+  background: var(--chart-1, #6b7280);
+}
+.tk {
+  background: var(--warning);
+}
+.bill {
+  background: var(--destructive);
+}
+.inc {
+  background: var(--success);
+}
+.monevo-plain li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 12px;
+}
+.monevo-plain li > small:first-child {
+  flex: none;
+  width: 58px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.monevo-plain li > span {
+  flex: 1;
+  min-width: 0;
+}
+.monevo-plain li > small:last-child:not(:first-child) {
+  color: var(--muted-foreground);
+}
+.monevo-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  padding: 4px 8px 6px;
+  text-align: center;
+}
+.monevo-cal b {
+  padding: 4px 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.monevo-cal button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  min-height: 36px;
+  padding: 5px 0 4px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.monevo-cal.big button {
+  min-height: 64px;
+  padding-top: 8px;
+}
+.monevo-cal button:hover {
+  background: var(--muted);
+}
+.monevo-cal button.now span {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.monevo-cal button.sel {
+  background: var(--foreground);
+  color: var(--background);
+}
+.monevo-cal .dots {
+  display: flex;
+  gap: 2px;
+  min-height: 7px;
+}
+.monevo-cal u {
+  width: 5px;
+  height: 5px;
+}
+.monevo-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 2px 12px 8px;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.monevo-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.monevo-agenda-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/* ---------- Início ---------- */
+.monevo-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 24px;
+  margin: 4px 2px 18px;
+}
+.monevo-hero h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.6px;
+}
+.monevo-hero p {
+  margin: 4px 0 0;
+  color: var(--muted-foreground);
+}
+.monevo-capture {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 380px;
+  max-width: 560px;
+}
+.monevo-capture input {
+  height: 32px;
+}
+.monevo-mini li {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+}
+.monevo-mini li > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.monevo-mini small {
+  color: var(--muted-foreground);
+}
+.monevo-week {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 12px 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.monevo-week div {
+  display: grid;
+  gap: 2px;
+}
+.monevo-week small {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.monevo-week strong {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Cartões (cofrinhos, projetos) ---------- */
+.monevo-piggy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  padding: 6px;
+}
+.monevo-piggy {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.monevo-piggy header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.monevo-piggy header > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.monevo-piggy header strong {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.monevo-piggy header small {
+  color: var(--muted-foreground);
+}
+.monevo-piggy-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
+}
+.monevo-piggy-value {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+}
+.monevo-piggy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* ---------- Orçamento e relatórios ---------- */
+.monevo-budget li {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--divider-top, var(--border));
+}
+.monevo-budget li:last-child {
+  border-bottom: 0;
+}
+.monevo-budget-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.monevo-budget-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+.monevo-budget-values {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.monevo-budget-values small,
+.monevo-budget-left {
+  color: var(--muted-foreground);
+}
+.monevo-budget-left {
+  font-size: 12px;
+}
+.monevo-table-wrap {
+  overflow-x: auto;
+  padding: 0 6px 4px;
+}
+.monevo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.monevo-table th,
+.monevo-table td {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--divider-top, var(--border));
+  text-align: left;
+  white-space: nowrap;
+}
+.monevo-table th {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.monevo-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.monevo-table .num {
+  text-align: right;
+}
+.monevo-cell-input {
+  min-width: 110px;
+}
+.monevo-plan-form {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 320px);
+  gap: 12px;
+  padding: 6px 12px 12px;
+}
+.monevo-plan-form label {
+  display: grid;
+  gap: 6px;
+}
+.monevo-plan-form label > span {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.monevo-section [role="progressbar"] {
+  max-width: calc(100% - 24px);
+  margin-inline: 12px;
+}
+.monevo-budget [role="progressbar"],
+.monevo-mini [role="progressbar"],
+.monevo-piggy [role="progressbar"] {
+  max-width: none;
+  margin-inline: 0;
+}
+
+/* ---------- Histórico e extratos (nos diálogos) ---------- */
+.monevo-history h4 {
+  margin: 14px 0 4px;
+  font-size: 13px;
+}
+.monevo-history .monevo-hint {
+  margin: 8px 0;
+}
+.monevo-moves li {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.monevo-moves li:last-child {
+  border-bottom: 0;
+}
+.monevo-moves li > small {
+  color: var(--muted-foreground);
+}
+.monevo-moves li > span:nth-child(2) {
+  display: grid;
+}
+.monevo-moves li > span:nth-child(2) small {
+  color: var(--muted-foreground);
+}
+.monevo-moves li.voided {
+  opacity: 0.55;
+}
+.monevo-moves li.voided strong {
+  text-decoration: line-through;
+}
+
+/* ---------- Áreas e notas ---------- */
+.monevo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 12px;
+}
+.monevo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  font-weight: 500;
+}
+.monevo-chip small {
+  color: var(--muted-foreground);
+}
+.monevo-chip button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted-foreground);
+}
+.monevo-chip button:hover {
+  background: var(--muted);
+  color: var(--destructive);
+}
+.monevo-chip-add {
+  display: flex;
+  gap: 6px;
+}
+.monevo-chip-add input {
+  width: 150px;
+}
+.monevo-notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  padding: 6px;
+}
+.monevo-note {
+  display: flex;
+  flex-direction: column;
+  min-height: 130px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.monevo-note.pinned {
+  border-color: color-mix(in srgb, var(--warning) 55%, var(--border));
+}
+.monevo-note-body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 6px;
+  padding: 14px 14px 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.monevo-note-body strong {
+  font-weight: 600;
+}
+.monevo-note-body p {
+  margin: 0;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.monevo-note footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 8px 14px;
+}
+.monevo-note footer small {
+  color: var(--muted-foreground);
+}
+.monevo-textarea {
+  min-height: 140px;
+}
+
+/* ---------- Seus dados ---------- */
+.monevo-data-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 6px;
+}
+.monevo-data-actions > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.monevo-data-actions p {
+  margin: 0 0 6px;
+  color: var(--muted-foreground);
+  line-height: 1.45;
+}
+
+/* ---------- Telas menores ---------- */
+@media (max-width: 1200px) {
+  .monevo-three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .summary-grid.monevo-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .monevo-two,
+  .monevo-three,
+  .monevo-agenda-layout,
+  .monevo-data-actions {
+    grid-template-columns: 1fr;
+  }
+  .monevo-row {
+    flex-wrap: wrap;
+  }
+  .monevo-row-main {
+    flex-basis: calc(100% - 60px);
+  }
+}
+@media (max-width: 700px) {
+  .summary-grid.monevo-four {
+    grid-template-columns: 1fr;
+  }
+  .monevo-plan-form {
+    grid-template-columns: 1fr;
+  }
+  .monevo-capture {
+    flex-wrap: wrap;
+  }
+  .monevo-capture input {
+    flex: 1 1 100%;
+  }
+  .monevo-cal.big button {
+    min-height: 46px;
+  }
+}
+
+/* ---------- Marca ---------- */
+.brand-type.monevo-wordmark,
+html:not(.dark) .brand-type.monevo-wordmark {
+  height: auto;
+  margin-top: 0;
+  filter: none;
+  color: var(--foreground);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.9px;
+}

@@ -1,0 +1,517 @@
+/* Free Transitions.dev recipes, Copyright 2026 Jakub Antalik.
+   Sources and license: docs/microinteractions.md. */
+:root {
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-open: 250ms;
+  --motion-close: 150ms;
+  --motion-icon: 250ms;
+  --motion-link: 350ms;
+  --press-scale: 0.99;
+  --press-duration: 150ms;
+  --stagger-dur: 500ms;
+  --stagger-distance: 12px;
+  --stagger-stagger: 40ms;
+  --stagger-blur: 3px;
+  --stagger-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --reel-step-dur: 130ms;
+  --reel-stagger: 90ms;
+  --reel-ease: cubic-bezier(0.35, -0.02, 0.43, 1);
+  --reel-cell: 1.2em;
+  --reel-side-scale: 0.7;
+  --reel-side-offset: 0.52em;
+  --reel-side-blur: max(0.067em, 0.171em - 2.1px);
+  --reel-side-opacity: 0.17;
+  --reel-center-scale: 0.9;
+  --reel-center-blur: 0.042em;
+  --reel-antic-dur: 100ms;
+  --reel-antic-scale: 0.94;
+  --reel-antic-lift: 0.125em;
+  --reel-land-dur: 740ms;
+  --reel-land-peak: 1.03;
+  --think-hold: 2000ms;
+  --think-swap: 150ms;
+  --think-gap: 50ms;
+  --think-distance: 8px;
+  --think-blur: 2px;
+  --think-shimmer: 2000ms;
+  --think-base: color-mix(in srgb, var(--foreground) 48%, transparent);
+  --think-highlight: var(--foreground);
+  --think-ease: ease-in-out;
+}
+.t-think {
+  position: relative;
+  display: inline-block;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.t-think.is-compact {
+  font-size: 14px;
+}
+.t-think-sizer {
+  display: block;
+  visibility: hidden;
+  white-space: nowrap;
+}
+.t-think-text {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: block;
+  color: var(--think-base);
+  white-space: nowrap;
+  transform: translateY(0);
+  filter: blur(0);
+  opacity: 1;
+  transition:
+    transform var(--think-swap) var(--think-ease),
+    filter var(--think-swap) var(--think-ease),
+    opacity var(--think-swap) var(--think-ease);
+  will-change: transform, filter, opacity;
+}
+.t-think-text::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    transparent 40%,
+    var(--think-highlight) 50%,
+    transparent 60%,
+    transparent 100%
+  );
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: t-think-shimmer var(--think-shimmer) linear infinite;
+}
+@keyframes t-think-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0% 0;
+  }
+}
+.t-think-text.is-exit {
+  transform: translateY(calc(var(--think-distance) * -1));
+  filter: blur(var(--think-blur));
+  opacity: 0;
+}
+.t-think-text.is-enter-start {
+  transition: none;
+  transform: translateY(var(--think-distance));
+  filter: blur(var(--think-blur));
+  opacity: 0;
+}
+.t-reel {
+  display: inline-flex;
+  align-items: center;
+  height: var(--reel-cell);
+  font-variant-numeric: tabular-nums;
+}
+.t-reel-col {
+  position: relative;
+  display: inline-block;
+  height: var(--reel-cell);
+  line-height: var(--reel-cell);
+}
+.t-reel-sizer {
+  visibility: hidden;
+}
+.t-reel-digit {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, filter, opacity;
+}
+.t-reel-sep {
+  display: inline-block;
+  height: var(--reel-cell);
+  line-height: var(--reel-cell);
+  white-space: pre;
+}
+/* Page entrance — texts-reveal tokens on top-level view blocks only. */
+.page-enter > .home-grid > *,
+.page-enter > .summary-grid > *,
+.page-enter > .goals-page-grid > *,
+.page-enter > .groups-page-grid > *,
+.page-enter > .categories-page-grid > *,
+.page-enter > .recurring-page > *,
+.page-enter > .finance-card,
+.page-enter > .section-top,
+.page-enter > .view-footnote,
+.page-enter > .empty-state {
+  opacity: 0;
+  transform: translateY(var(--stagger-distance));
+  filter: blur(var(--stagger-blur));
+  transition:
+    opacity var(--stagger-dur) var(--stagger-ease),
+    transform var(--stagger-dur) var(--stagger-ease),
+    filter var(--stagger-dur) var(--stagger-ease);
+  will-change: transform, opacity, filter;
+}
+.page-enter.is-shown > .home-grid > *,
+.page-enter.is-shown > .summary-grid > *,
+.page-enter.is-shown > .goals-page-grid > *,
+.page-enter.is-shown > .groups-page-grid > *,
+.page-enter.is-shown > .categories-page-grid > *,
+.page-enter.is-shown > .recurring-page > *,
+.page-enter.is-shown > .finance-card,
+.page-enter.is-shown > .section-top,
+.page-enter.is-shown > .view-footnote,
+.page-enter.is-shown > .empty-state {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+.page-enter > .home-grid > *:nth-child(1),
+.page-enter > .summary-grid > *:nth-child(1),
+.page-enter > .goals-page-grid > *:nth-child(1),
+.page-enter > .groups-page-grid > *:nth-child(1),
+.page-enter > .categories-page-grid > *:nth-child(1),
+.page-enter > .section-top,
+.page-enter > .finance-card:nth-of-type(1) {
+  transition-delay: 0ms;
+}
+.page-enter > .home-grid > *:nth-child(2),
+.page-enter > .summary-grid > *:nth-child(2),
+.page-enter > .goals-page-grid > *:nth-child(2),
+.page-enter > .groups-page-grid > *:nth-child(2),
+.page-enter > .categories-page-grid > *:nth-child(2),
+.page-enter > .finance-card:nth-of-type(2) {
+  transition-delay: var(--stagger-stagger);
+}
+.page-enter > .home-grid > *:nth-child(3),
+.page-enter > .summary-grid > *:nth-child(3),
+.page-enter > .goals-page-grid > *:nth-child(3),
+.page-enter > .groups-page-grid > *:nth-child(3),
+.page-enter > .categories-page-grid > *:nth-child(3),
+.page-enter > .finance-card:nth-of-type(3) {
+  transition-delay: calc(var(--stagger-stagger) * 2);
+}
+.page-enter > .home-grid > *:nth-child(4),
+.page-enter > .summary-grid > *:nth-child(4),
+.page-enter > .goals-page-grid > *:nth-child(4),
+.page-enter > .groups-page-grid > *:nth-child(4),
+.page-enter > .categories-page-grid > *:nth-child(4),
+.page-enter > .finance-card:nth-of-type(4) {
+  transition-delay: calc(var(--stagger-stagger) * 3);
+}
+.page-enter > .home-grid > *:nth-child(5),
+.page-enter > .summary-grid > *:nth-child(5),
+.page-enter > .goals-page-grid > *:nth-child(5),
+.page-enter > .groups-page-grid > *:nth-child(5),
+.page-enter > .categories-page-grid > *:nth-child(5),
+.page-enter > .finance-card:nth-of-type(5) {
+  transition-delay: calc(var(--stagger-stagger) * 4);
+}
+.page-enter > .home-grid > *:nth-child(n + 6),
+.page-enter > .goals-page-grid > *:nth-child(n + 6),
+.page-enter > .groups-page-grid > *:nth-child(n + 6),
+.page-enter > .categories-page-grid > *:nth-child(n + 6),
+.page-enter > .finance-card:nth-of-type(n + 6),
+.page-enter > .view-footnote {
+  transition-delay: calc(var(--stagger-stagger) * 5);
+}
+.t-modal {
+  opacity: 1;
+  scale: 1;
+  transform-origin: center;
+  transition:
+    scale var(--motion-open) var(--motion-ease-out),
+    opacity var(--motion-open) var(--motion-ease-out);
+}
+.t-modal[data-starting-style],
+.t-modal[data-ending-style] {
+  opacity: 0;
+  scale: 0.96;
+}
+.t-modal[data-open] {
+  animation: clara-modal-enter var(--motion-open) var(--motion-ease-out) both;
+}
+@keyframes clara-modal-enter {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes clara-modal-exit {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+.t-modal-backdrop[data-open] {
+  animation: clara-backdrop-enter var(--motion-open) var(--motion-ease-out) both;
+}
+@keyframes clara-backdrop-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.t-modal[data-ending-style] {
+  animation: clara-modal-exit var(--motion-close) var(--motion-ease-out) both;
+  transition-duration: var(--motion-close);
+  pointer-events: none;
+}
+.t-modal-backdrop {
+  opacity: 1;
+  transition: opacity var(--motion-open) var(--motion-ease-out);
+}
+.t-modal-backdrop[data-starting-style],
+.t-modal-backdrop[data-ending-style] {
+  opacity: 0;
+}
+.t-modal-backdrop[data-ending-style] {
+  transition-duration: var(--motion-close);
+  animation: clara-backdrop-exit var(--motion-close) var(--motion-ease-out) both;
+}
+@keyframes clara-backdrop-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.t-dropdown {
+  opacity: 1;
+  scale: 1;
+  transform-origin: var(--transform-origin, top right);
+  transition:
+    scale var(--motion-open) var(--motion-ease-out),
+    opacity var(--motion-open) var(--motion-ease-out);
+}
+.t-dropdown[data-starting-style] {
+  opacity: 0;
+  scale: 0.97;
+}
+.t-dropdown[data-ending-style] {
+  opacity: 0;
+  scale: 0.99;
+  transition-duration: var(--motion-close);
+  pointer-events: none;
+}
+.nav-item {
+  position: relative;
+  isolation: isolate;
+  transition: color var(--motion-open) var(--motion-ease-out);
+}
+.nav-item.active {
+  background: transparent;
+}
+.nav-indicator {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--muted);
+  z-index: -1;
+  pointer-events: none;
+}
+.motion-segments > button {
+  position: relative;
+  isolation: isolate;
+  transition: color var(--motion-open) var(--motion-ease-out);
+}
+.motion-segments > button[data-active="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+.segment-indicator {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--card);
+  box-shadow: 0 1px 5px #0000000b;
+  z-index: -1;
+  pointer-events: none;
+}
+.t-icon-swap {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+}
+.t-icon-swap .t-icon {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  transition:
+    opacity var(--motion-icon) ease-in-out,
+    filter var(--motion-icon) ease-in-out,
+    transform var(--motion-icon) ease-in-out;
+}
+.t-icon-swap[data-state="a"] .t-icon[data-icon="a"],
+.t-icon-swap[data-state="b"] .t-icon[data-icon="b"] {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1);
+}
+.t-icon-swap[data-state="a"] .t-icon[data-icon="b"],
+.t-icon-swap[data-state="b"] .t-icon[data-icon="a"] {
+  opacity: 0;
+  filter: blur(2px);
+  transform: scale(0.25);
+}
+.animated-label {
+  position: relative;
+  display: inline-block;
+}
+.animated-label-value {
+  display: inline-block;
+}
+.t-learn-chevron {
+  display: inline-flex;
+  transform: translateX(0);
+  transition: transform var(--motion-link) var(--motion-ease-out);
+}
+.t-learn-arm {
+  transform-box: view-box;
+  transform-origin: 10px 8px;
+  vector-effect: non-scaling-stroke;
+  transition: transform var(--motion-link) var(--motion-ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .t-learn:hover .t-learn-chevron {
+    transform: translateX(2px);
+  }
+  .t-learn:hover .t-learn-arm-top {
+    transform: rotate(8deg);
+  }
+  .t-learn:hover .t-learn-arm-bot {
+    transform: rotate(-8deg);
+  }
+}
+[data-slot="button"],
+.icon-button,
+.nav-item,
+.home-spending-row,
+.home-cards-entry,
+.home-bills-summary:not(.budget-bills-clear),
+.market-ticker,
+.recurring-row,
+.sync-button,
+.demo-status-tag,
+.sidebar-search,
+.sidebar-demo-status,
+.period-month,
+.period-preset,
+.period-picker-action,
+.motion-segments > button {
+  transition-property: color, background-color, border-color, box-shadow, opacity,
+    scale;
+  transition-duration: var(--press-duration);
+  transition-timing-function: var(--motion-ease-out);
+}
+[data-slot="button"]:active:not(:disabled),
+.icon-button:active:not(:disabled),
+.nav-item:active,
+.nav-item[data-agent-press],
+.home-spending-row:active,
+.home-cards-entry:active,
+.home-bills-summary:not(.budget-bills-clear):active,
+.market-ticker:active,
+.recurring-row:active,
+.sync-button:active,
+button.demo-status-tag:active,
+.sidebar-search:active,
+.sidebar-demo-status:active,
+.period-month:active,
+.period-preset:active,
+.period-picker-action:active,
+.motion-segments > button:active {
+  scale: var(--press-scale);
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-modal,
+  .t-modal-backdrop {
+    animation: none !important;
+  }
+  .t-modal,
+  .t-modal-backdrop,
+  .t-dropdown,
+  .clara-select-content,
+  .t-icon-swap .t-icon,
+  .t-think-text {
+    transition: none !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .t-think-text::before {
+    display: none !important;
+  }
+  .t-learn-chevron,
+  .t-learn-arm,
+  .motion-segments > button,
+  .nav-item,
+  [data-slot="button"],
+  .icon-button,
+  .home-spending-row,
+  .home-cards-entry,
+  .home-bills-summary,
+  .market-ticker,
+  .recurring-row,
+  .sync-button,
+  .demo-status-tag,
+  .sidebar-search,
+  .sidebar-demo-status,
+  .period-month,
+  .period-preset,
+  .period-picker-action {
+    transition: none !important;
+  }
+  [data-slot="button"]:active:not(:disabled),
+  .icon-button:active:not(:disabled),
+  .nav-item:active,
+  .nav-item[data-agent-press],
+  .home-spending-row:active,
+  .home-cards-entry:active,
+  .home-bills-summary:active,
+  .market-ticker:active,
+  .recurring-row:active,
+  .sync-button:active,
+  button.demo-status-tag:active,
+  .sidebar-search:active,
+  .sidebar-demo-status:active,
+  .period-month:active,
+  .period-preset:active,
+  .period-picker-action:active,
+  .motion-segments > button:active {
+    scale: 1;
+  }
+  .t-reel-digit {
+    filter: none !important;
+  }
+  .page-enter > .home-grid > *,
+  .page-enter > .summary-grid > *,
+  .page-enter > .goals-page-grid > *,
+  .page-enter > .groups-page-grid > *,
+  .page-enter > .categories-page-grid > *,
+  .page-enter > .finance-card,
+  .page-enter > .section-top,
+  .page-enter > .view-footnote,
+  .page-enter > .empty-state {
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
