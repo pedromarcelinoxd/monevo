@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cloudRoute } from "@/lib/cloud-store";
 import { getData } from "@/lib/db";
 import { apiError, modeOf } from "@/lib/http";
 export const dynamic = "force-dynamic";
-export function GET(request: NextRequest) {
+export const GET = cloudRoute(function GET(request: NextRequest) {
   try {
     return NextResponse.json(getData(modeOf(request)), {
       headers: { "Cache-Control": "no-store" },
@@ -10,4 +11,4 @@ export function GET(request: NextRequest) {
   } catch (error) {
     return apiError(error);
   }
-}
+}, apiError);

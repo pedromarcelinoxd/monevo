@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cloudRoute } from "@/lib/cloud-store";
 import { apiError, AppError, guardWrite, modeOf } from "@/lib/http";
 import { syncAll } from "@/lib/pluggy";
-export async function POST(request: NextRequest) {
+export const POST = cloudRoute(async function POST(request: NextRequest) {
   try {
     guardWrite(request);
     if (modeOf(request) !== "personal")
@@ -14,4 +15,4 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return apiError(error);
   }
-}
+}, apiError);
