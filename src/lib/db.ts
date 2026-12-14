@@ -19,6 +19,11 @@ import type {
   Transaction,
 } from "./types";
 import { planForMonth, shiftMonth } from "./analytics";
+import {
+  ensureDefaultAreas,
+  generateRecurringBills,
+  listItems,
+} from "./items";
 import { repairAccountInstitutions } from "./accounts";
 import { cleanTransactionDescription, defaultCategorySeed } from "./categorize";
 import { initializeCategoryRules, listCategoryRules } from "./category-rules";
@@ -69,7 +74,7 @@ export function listPlanMonths(
   return plans;
 }
 
-const SCHEMA_VERSION = 43;
+const SCHEMA_VERSION = 44;
 const globalDb = globalThis as unknown as {
   financeDb?: Database.Database;
   financeDbSchemaVersion?: number;
@@ -1318,6 +1323,26 @@ export function db() {
         .prepare("INSERT INTO schema_migrations(version) VALUES(43)")
         .run();
     })();
+  if (
+    !database.prepare("SELECT 1 FROM schema_migrations WHERE version=44").get()
+  )
+    // Monevo: módulos extras (tarefas, notas, dívidas, cofrinhos...) e
+    // controle das contas geradas pelas recorrências manuais.
+    database.transaction(() => {
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS items (
+          id TEXT PRIMARY KEY, mode TEXT NOT NULL, collection TEXT NOT NULL,
+          data TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+        CREATE INDEX IF NOT EXISTS items_mode_collection ON items(mode, collection);
+        CREATE TABLE IF NOT EXISTS recurring_generated (
+          mode TEXT NOT NULL, recurring_id TEXT NOT NULL, month TEXT NOT NULL,
+          transaction_id TEXT, PRIMARY KEY(mode, recurring_id, month));
+        CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT);
+      `);
+      database
+        .prepare("INSERT INTO schema_migrations(version) VALUES(44)")
+        .run();
+    })();
   globalDb.financeDb = database;
   globalDb.financeDbSchemaVersion = SCHEMA_VERSION;
   return database;
@@ -2095,6 +2120,8 @@ function seedDemo(database: Database.Database) {
 
 export function getData(mode: Mode): FinanceData {
   const database = db();
+  generateRecurringBills(database, mode);
+  ensureDefaultAreas(database, mode);
   reconcileRecurrings(database, mode);
   const query = <T>(sql: string) => database.prepare(sql).all(mode) as T[];
   const legacy = mapPlanRow(
@@ -2140,5 +2167,6 @@ export function getData(mode: Mode): FinanceData {
     plans,
     pluggyConfigured: hasLocalPluggyCredentials(),
     updatedAt: new Date().toISOString(),
+    items: listItems(database, mode),
   };
 }

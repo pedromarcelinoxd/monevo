@@ -1,6 +1,21 @@
+# Monevo
+
+Finanças e organização pessoal num só lugar, rodando no seu computador com banco SQLite local.
+
+O Monevo 3 junta duas coisas:
+
+- **A base do [Clara Finance](https://github.com/cesaroeduardo/clara-finance)** (licença MIT, de Eduardo de Cesaro): o visual, os lançamentos, as contas bancárias via Pluggy, os investimentos com cotações, as metas, as categorias com regras e a assistente Clara no chat.
+- **Os recursos do Monevo 2**: Início com o resumo do dia, contas a pagar e a receber, contas fixas e parcelas que geram lançamentos sozinhas, orçamento por categoria, dívidas com juros, multa e mora e plano de quitação, cofrinhos ligados aos lançamentos, relatórios com exportação CSV, backup, agenda, tarefas, projetos e áreas, e notas.
+
+Na primeira abertura, o Monevo procura o arquivo do Monevo 2 em `Documentos\Monevo\dados.json` e importa os dados sozinho. Também dá para importar um backup do Monevo 2 em Relatórios › Seus dados.
+
+O texto abaixo é o README original do Clara Finance, mantido como referência da base.
+
+---
+
 <img width="2252" height="1168" alt="Frame 4" src="https://github.com/user-attachments/assets/e158cf5d-3b85-45d5-98d4-2fa4e670e001" />
 
-# Clara Finance
+## Clara Finance (base do projeto)
 
 Se esse projeto for útil pra você, considere me pagar um cafézinho:
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/reidophotoshops)

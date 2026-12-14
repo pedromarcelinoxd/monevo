@@ -73,5 +73,9 @@
     "@ts-morph/common": {
       "minimatch": "^11.0.1"
     }
+  },
+  "allowScripts": {
+    "better-sqlite3@13.0.3": true,
+    "esbuild@0.28.2": true
   }
 }

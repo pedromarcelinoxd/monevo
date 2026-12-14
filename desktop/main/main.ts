@@ -53,7 +53,7 @@ let windowTheme: WindowChromeTheme = "light";
 let windowThemeSource: WindowChromeSource = "system";
 let systemThemeWatchReady = false;
 
-app.setName("Clara Finance");
+app.setName("Monevo");
 if (process.platform === "win32") app.setAppUserModelId("app.clara.finance");
 
 if (!app.requestSingleInstanceLock()) {
@@ -154,7 +154,8 @@ function defaultDatabasePath(
   userData: string,
 ): string | undefined {
   if (!prod) return undefined;
-  if (packaged) return path.join(userData, "finances.sqlite");
+  // Os dados ficam em Documentos\Monevo, junto do dados.json do Monevo 2
+  if (packaged) return path.join(app.getPath("documents"), "Monevo", "monevo.sqlite");
   return path.join(repoRoot, "data", "finances.sqlite");
 }
 
@@ -412,7 +413,7 @@ async function offerUpdate(win: BrowserWindow): Promise<void> {
   try {
     const current = app.getVersion();
     const response = await fetch(
-      "https://api.github.com/repos/cesaroeduardo/clara-finance/releases?per_page=100",
+      "https://api.github.com/repos/pedromarcelinoxd/monevo/releases?per_page=100",
       {
         headers: {
           Accept: "application/vnd.github+json",

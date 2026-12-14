@@ -1,0 +1,147 @@
+/* =====================================================================
+   Monevo: utilitários do lado do navegador para os módulos portados do
+   Monevo 2 (agenda, tarefas, contas a pagar, cofrinhos, orçamento).
+   ===================================================================== */
+import { localDate } from "./format";
+import type {
+  CalendarEvent,
+  FinanceData,
+  MonevoItems,
+  Piggy,
+  Task,
+  Transaction,
+} from "./types";
+
+const EMPTY: MonevoItems = {
+  tasks: [],
+  events: [],
+  areas: [],
+  projects: [],
+  notes: [],
+  budgets: [],
+  debts: [],
+  debtPlan: [],
+  piggies: [],
+};
+export const itemsOf = (data: FinanceData): MonevoItems => ({
+  ...EMPTY,
+  ...(data.items || {}),
+});
+
+const pad = (n: number) => String(n).padStart(2, "0");
+export const today = () => localDate();
+export function plusDays(iso: string, n: number) {
+  const d = new Date(iso + "T12:00:00");
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+export const dayDiff = (a: string, b: string) =>
+  Math.round(
+    (new Date(b + "T12:00:00").getTime() - new Date(a + "T12:00:00").getTime()) / 864e5,
+  );
+export function isoWeek(iso: string) {
+  const d = new Date(iso + "T12:00:00");
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  return Math.ceil(((t.getTime() - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+}
+export const longDate = (iso: string) =>
+  new Date(iso + "T12:00:00")
+    .toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })
+    .replace(/^./, (c) => c.toUpperCase());
+export const shortDate = (iso: string) =>
+  new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+
+/* ---------- Agenda ---------- */
+/** O compromisso acontece no dia? (repetição diária, semanal e mensal) */
+export const occursOn = (e: CalendarEvent, d: string) =>
+  d >= e.date &&
+  (d === e.date ||
+    e.repeat === "Diária" ||
+    (e.repeat === "Semanal" && dayDiff(e.date, d) % 7 === 0) ||
+    (e.repeat === "Mensal" && d.slice(8) === e.date.slice(8)));
+export const eventsOn = (events: CalendarEvent[], d: string) =>
+  events
+    .filter((e) => occursOn(e, d))
+    .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+export const tasksOn = (tasks: Task[], d: string) => tasks.filter((t) => t.due === d);
+
+/* ---------- Contas a pagar e a receber ----------
+   No Clara, um lançamento "pendente" com data é uma conta em aberto; a data é o vencimento. */
+export type BillState = "vencida" | "proxima" | "aberta";
+export const isBill = (t: Transaction) =>
+  t.status === "pending" && t.kind !== "transfer" && t.currency === "BRL";
+export function billState(t: Transaction, now = today()): BillState {
+  if (t.date < now) return "vencida";
+  return dayDiff(now, t.date) <= 7 ? "proxima" : "aberta";
+}
+export const billsOn = (data: FinanceData, d: string) =>
+  data.transactions.filter((t) => isBill(t) && t.date === d);
+
+/* ---------- Saldo em conta ----------
+   Tudo o que já entrou menos tudo o que já saiu, até hoje. O dinheiro guardado
+   em cofrinhos sai do saldo (as transferências de cofrinho entram aqui). */
+export function cashBalance(data: FinanceData, now = today()) {
+  const items = itemsOf(data);
+  const piggyTx = new Map<string, "in" | "out">();
+  for (const p of items.piggies)
+    for (const m of p.moves) if (m.txId && m.kind !== "yield") piggyTx.set(m.txId, m.kind);
+  let total = 0;
+  for (const t of data.transactions) {
+    if (t.currency !== "BRL" || t.status !== "paid" || t.date > now) continue;
+    if (t.kind === "income") total += t.amount;
+    else if (t.kind === "expense") total -= t.amount;
+    else if (piggyTx.get(t.id) === "in") total -= t.amount;
+    else if (piggyTx.get(t.id) === "out") total += t.amount;
+  }
+  return total;
+}
+
+/* ---------- Cofrinhos ---------- */
+/** Movimentos válidos: os ligados a lançamentos acompanham o lançamento (valor e data). */
+export function piggyMoves(p: Piggy, data: FinanceData) {
+  const tx = new Map(data.transactions.map((t) => [t.id, t]));
+  return p.moves
+    .filter((m) => !m.txId || tx.has(m.txId))
+    .map((m) => {
+      const t = m.txId ? tx.get(m.txId) : undefined;
+      return t ? { ...m, amount: t.amount, date: t.date } : m;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+export function piggyStats(p: Piggy, data: FinanceData) {
+  let bal = 0,
+    net = 0,
+    yld = 0;
+  const moves = piggyMoves(p, data);
+  for (const m of moves) {
+    const v = m.kind === "out" ? -m.amount : m.amount;
+    bal += v;
+    if (m.kind === "yield") yld += m.amount;
+    else net += v;
+  }
+  return { bal, net, yld, moves, last: moves[moves.length - 1] };
+}
+export const piggyTotal = (data: FinanceData) =>
+  itemsOf(data).piggies.reduce((a, p) => a + piggyStats(p, data).bal, 0);
+
+/* ---------- Orçamento ---------- */
+export function budgetRows(data: FinanceData, from: string, to: string) {
+  const budgets = itemsOf(data).budgets;
+  const spent = new Map<string, number>();
+  for (const t of data.transactions)
+    if (t.kind === "expense" && t.currency === "BRL" && t.date >= from && t.date <= to)
+      spent.set(t.category, (spent.get(t.category) || 0) + t.amount);
+  return budgets
+    .map((b) => {
+      const used = spent.get(b.category) || 0;
+      return { ...b, used, pct: b.amount ? (used / b.amount) * 100 : 0 };
+    })
+    .sort((a, b) => b.pct - a.pct);
+}
+
+export const MONTH_NAMES = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+];
+export const monthTitle = (y: number, m: number) => `${MONTH_NAMES[m]} de ${y}`;
