@@ -5,10 +5,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'caderno-teste-'));
-process.env.CADERNO_DIR = path.join(tmp, 'dados');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'monevo-teste-'));
+process.env.MONEVO_DIR = path.join(tmp, 'dados');
 app.setPath('userData', path.join(tmp, 'perfil'));
-const FILE = path.join(process.env.CADERNO_DIR, 'dados.json');
+const FILE = path.join(process.env.MONEVO_DIR, 'dados.json');
 
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'FALHA ') + msg); if (!cond) fails++; };
@@ -55,8 +55,8 @@ app.whenReady().then(async () => {
   ok(await js('document.getElementById("sync-status").textContent') === 'Salvo neste computador', 'rodapé informa que salva no computador');
 
   // Arquivo corrompido: recupera da cópia de segurança do dia
-  fs.mkdirSync(path.join(process.env.CADERNO_DIR, 'backups'), { recursive: true });
-  ok(fs.readdirSync(path.join(process.env.CADERNO_DIR, 'backups')).length === 1, 'cópia de segurança diária criada');
+  fs.mkdirSync(path.join(process.env.MONEVO_DIR, 'backups'), { recursive: true });
+  ok(fs.readdirSync(path.join(process.env.MONEVO_DIR, 'backups')).length === 1, 'cópia de segurança diária criada');
 
   ok(external.length === 0, 'nenhuma requisição para a internet' + (external.length ? ': ' + external.slice(0, 3).join(', ') : ''));
   ok(errors.length === 0, 'sem erros no console' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));

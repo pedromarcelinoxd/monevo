@@ -59,7 +59,7 @@ function device(server, { legacy, store = { session: null }, ask = true } = {}) 
   const ctx = { console, Date, JSON, Blob: class {}, URL, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, addEventListener() {}, history: { replaceState() {} }, location: { origin: 'https://app.vercel.app', pathname: '/' },
     localStorage: { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } }, matchMedia: () => ({ matches: false }),
     document: { addEventListener() {}, hidden: false, querySelector: (s) => (s === '#nav .on' ? { dataset: { view: 'today' } } : el(s)), querySelectorAll: () => [], createElement: () => el('x'), documentElement: { style: { setProperty() {} }, dataset: {} } },
-    CADERNO_CONFIG: { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon' }, supabase: { createClient: () => (client = makeClient(server, store)) } };
+    MONEVO_CONFIG: { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon' }, supabase: { createClient: () => (client = makeClient(server, store)) } };
   vm.createContext(ctx);
   for (const f of ['app', 'debts', 'extras', 'life', 'cloud']) {
     if (f === 'cloud') vm.runInContext("renderAll = () => {}; toast = (m, t) => __log.toasts.push(m); ask = async (m) => { __log.asks.push(m); return __ask.v; };", Object.assign(ctx, { __log: log, __ask: { v: ask } }));
