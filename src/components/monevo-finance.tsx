@@ -1415,12 +1415,12 @@ export function ManualAccountsSection({ data, mutate }: MonevoProps) {
         </ul>
         {first ? (
           <p className="monevo-hint">
-            Gastou em dinheiro? No lançamento, escolha a conta {first.name}. Sacou no caixa? Use Transferir, da Conta principal para {first.name}.
+            Gastou em dinheiro? No lançamento, marque Dinheiro em espécie. Sacou no caixa? Use Transferir, da Conta principal para {first.name}.
           </p>
         ) : (
           <EmptyNote
             title="Nenhuma conta manual"
-            text="Crie a Carteira com o dinheiro em espécie que você tem. Depois, ao lançar um gasto em dinheiro, escolha a conta Carteira."
+            text="Crie a Carteira com o dinheiro em espécie que você tem hoje. Depois, ao lançar um gasto em dinheiro, marque Dinheiro em espécie."
             action={
               <Button size="sm" onClick={() => edit()}>
                 <Plus size={14} /> Criar Carteira

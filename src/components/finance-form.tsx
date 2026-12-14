@@ -82,6 +82,14 @@ export function FinanceForm({
     null,
   );
   const [kind, setKind] = useState(String(row?.kind || form.kind || "expense"));
+  // Dinheiro em espécie: a primeira conta manual do tipo dinheiro (a Carteira).
+  const cashAccount = data.accounts.find((a) => a.manual && a.type === "CASH");
+  const [payWith, setPayWith] = useState(
+    cashAccount && row?.accountId === cashAccount.id ? "cash" : "account",
+  );
+  const otherAccounts = data.accounts.filter(
+    (a) => a.currency === "BRL" && a.id !== cashAccount?.id,
+  );
   const [recurringType, setRecurringType] = useState(
     String(row?.type || "fixed"),
   );
@@ -169,6 +177,32 @@ export function FinanceForm({
     if (form.resource === "transactions") {
       body.kind = kind;
       body.accountId = fields.accountId || null;
+      if (!isImported && kind !== "transfer" && payWith === "cash") {
+        let cashId = cashAccount?.id;
+        if (!cashId) {
+          // Primeiro lançamento em dinheiro: cria a Carteira com saldo inicial zero.
+          try {
+            const created = await mutate(
+              "accounts",
+              { name: "Carteira", kind: "cash", openingBalance: 0 },
+              "POST",
+              { silent: true },
+            );
+            cashId =
+              created && typeof created === "object" && "id" in created
+                ? String(created.id)
+                : undefined;
+          } catch {
+            cashId = undefined;
+          }
+          if (!cashId) {
+            setError("Não foi possível criar a Carteira.");
+            setBusy(false);
+            return;
+          }
+        }
+        body.accountId = cashId;
+      }
     }
     if (form.resource === "recurrings") {
       body.kind = kind;
@@ -339,6 +373,22 @@ export function FinanceForm({
                         />
                       </Field>
                     </div>
+                    {!isImported && kind !== "transfer" && (
+                      <Field
+                        title={kind === "income" ? "Recebido em" : "Pago com"}
+                        name="payWith"
+                      >
+                        <MotionSegmentedControl
+                          label={kind === "income" ? "Recebido em" : "Pago com"}
+                          value={payWith}
+                          onChange={setPayWith}
+                          options={[
+                            ["account", "Conta"],
+                            ["cash", "Dinheiro em espécie"],
+                          ]}
+                        />
+                      </Field>
+                    )}
                     {categoryField}
                     <div className="form-row">
                       <Field title="Situação" name="status">
@@ -360,16 +410,20 @@ export function FinanceForm({
                           />
                         )}
                       </Field>
+                      {(isImported || kind === "transfer" || (payWith === "account" && otherAccounts.length > 0)) && (
                       <Field title="Conta" name="accountId">
                         <FieldSelect
                           id="accountId"
                           name={isImported ? undefined : "accountId"}
-                          defaultValue={String(row?.accountId || "")}
+                          defaultValue={String(
+                            (row?.accountId !== cashAccount?.id || kind === "transfer") && row?.accountId
+                              ? row.accountId
+                              : "",
+                          )}
                           disabled={isImported}
                           options={[
                             { value: "", label: "Conta principal" },
-                            ...data.accounts
-                              .filter((a) => a.currency === "BRL")
+                            ...(kind === "transfer" ? data.accounts.filter((a) => a.currency === "BRL") : otherAccounts)
                               .map((account) => ({
                                 value: account.id,
                                 label: account.manual
@@ -389,7 +443,13 @@ export function FinanceForm({
                           />
                         )}
                       </Field>
+                      )}
                     </div>
+                    {kind === "transfer" && !isImported && (
+                      <p className="category-rules-help">
+                        Para sacar ou depositar dinheiro da Carteira, use Transferir em Contas.
+                      </p>
+                    )}
                   </>
                 )}
                 {form.resource === "categories" && (
