@@ -891,3 +891,20 @@ html:not(.dark) .brand-type.monevo-wordmark {
   justify-content: center;
   text-align: center;
 }
+
+/* ---------- Filtros em abas (Contas a pagar etc.) ---------- */
+.monevo-toolbar .type-switch {
+  margin-bottom: 0;
+  border-radius: 999px;
+}
+.monevo-toolbar .type-switch > button {
+  flex: 0 0 auto;
+  min-width: 84px;
+  padding: 7px 14px;
+  font-size: 12px;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+.monevo-toolbar .type-switch .segment-indicator {
+  border-radius: 999px;
+}

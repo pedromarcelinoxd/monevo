@@ -75,6 +75,8 @@ export function FinanceForm({
   onOpenCategoryConfiguration: (categoryId: string) => void;
 }) {
   const row = form.record;
+  // Um registro pré-preenchido sem id (ex.: nova conta a pagar) é criação, não edição.
+  const editing = typeof row?.id === "string" && row.id !== "";
   const planMonth =
     form.month ||
     (typeof row?.month === "string" ? row.month : "") ||
@@ -101,7 +103,7 @@ export function FinanceForm({
     String(row?.type || "fixed"),
   );
   const titles = {
-    transactions: row ? "Editar lançamento" : "Novo lançamento",
+    transactions: editing ? "Editar lançamento" : "Novo lançamento",
     categories: row ? "Editar categoria" : "Nova categoria",
     goals: form.contribute
       ? "Atualizar progresso"
@@ -158,7 +160,7 @@ export function FinanceForm({
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     const body: Record<string, unknown> = {
       ...fields,
-      ...(row ? { id: row.id } : {}),
+      ...(editing ? { id: row?.id } : {}),
     };
     if (form.resource === "goals" && !form.contribute)
       body.completed = fields.completed === "true";
@@ -269,7 +271,7 @@ export function FinanceForm({
       await mutate(
         form.resource,
         body,
-        form.resource === "plan" || row ? "PATCH" : "POST",
+        form.resource === "plan" || editing ? "PATCH" : "POST",
         celebrate ? { silent: true } : undefined,
       );
       celebrate?.(true);
@@ -995,7 +997,7 @@ export function FinanceForm({
             </div>
           ) : (
             <div className="form-actions">
-              {row &&
+              {editing &&
                 !isImported &&
                 !form.contribute &&
                 form.resource !== "plan" &&
@@ -1030,7 +1032,7 @@ export function FinanceForm({
                         ? "Registrar progresso"
                         : form.resource === "plan"
                           ? "Salvar planejamento"
-                          : row
+                          : editing
                             ? "Salvar alterações"
                             : form.resource === "connections"
                               ? "Adicionar conexão"
