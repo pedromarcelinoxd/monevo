@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { ApiError, GoogleGenAI, type Content } from "@google/genai";
 import { NextRequest, NextResponse } from "next/server";
 import { CLARA_PERSONA } from "@/lib/clara-mock-agent";
 
@@ -8,6 +8,8 @@ export const maxDuration = 60;
 const MAX_MESSAGE = 2_000;
 const MAX_CONTEXT = 40_000;
 const MAX_TURNS = 12;
+/** Modelo do plano gratuito do Gemini; troque por GEMINI_MODEL se precisar. */
+const DEFAULT_MODEL = "gemini-3.6-flash";
 
 const SYSTEM = `${CLARA_PERSONA}
 
@@ -36,7 +38,8 @@ function cleanHistory(raw: unknown): Turn[] {
 }
 
 export async function POST(request: NextRequest) {
-  if (!process.env.ANTHROPIC_API_KEY) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
     return NextResponse.json({ error: "IA não configurada." }, { status: 503 });
   }
 
@@ -50,50 +53,35 @@ export async function POST(request: NextRequest) {
   if (!message) return NextResponse.json({ error: "Mensagem vazia." }, { status: 400 });
   const context = typeof body.context === "string" ? body.context.slice(0, MAX_CONTEXT) : "";
 
-  // A conversa precisa começar com o usuário e alternar papéis.
-  const messages: Anthropic.Beta.BetaMessageParam[] = [];
+  // A conversa começa com o usuário; o Gemini chama o assistente de "model".
+  const contents: Content[] = [];
   for (const turn of cleanHistory(body.history)) {
-    if (!messages.length && turn.role !== "user") continue;
-    messages.push({ role: turn.role, content: turn.text });
+    if (!contents.length && turn.role !== "user") continue;
+    contents.push({ role: turn.role === "user" ? "user" : "model", parts: [{ text: turn.text }] });
   }
-  messages.push({
+  contents.push({
     role: "user",
-    content: `Dados do usuário agora:\n${context || "(sem dados)"}\n\nPergunta: ${message}`,
+    parts: [{ text: `Dados do usuário agora:\n${context || "(sem dados)"}\n\nPergunta: ${message}` }],
   });
 
-  const client = new Anthropic();
+  const ai = new GoogleGenAI({ apiKey });
   try {
-    const response = await client.beta.messages.create({
-      model: "claude-opus-5-5",
-      max_tokens: 16000,
-      output_config: { effort: "low" },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: SYSTEM,
-      messages,
+    const response = await ai.models.generateContent({
+      model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
+      contents,
+      config: { systemInstruction: SYSTEM, maxOutputTokens: 2_000 },
     });
-    if (response.stop_reason === "refusal") {
-      return NextResponse.json({ reply: "Não consigo ajudar com isso." });
-    }
-    const reply = response.content
-      .flatMap((block) => (block.type === "text" ? [block.text] : []))
-      .join("")
-      .replace(/—/g, ",")
-      .trim();
+    const reply = (response.text ?? "").replace(/—/g, ",").trim();
     if (!reply) return NextResponse.json({ error: "Resposta vazia." }, { status: 502 });
     return NextResponse.json({ reply });
   } catch (error) {
-    if (error instanceof Anthropic.AuthenticationError) {
-      return NextResponse.json({ error: "Chave da IA inválida." }, { status: 503 });
+    if (error instanceof ApiError) {
+      console.error("niko chat:", error.status, error.message);
+      // 429: passou do limite diário do plano gratuito.
+      const status = error.status === 429 || error.status === 401 || error.status === 403 ? 503 : 502;
+      return NextResponse.json({ error: "Falha na IA." }, { status });
     }
-    if (error instanceof Anthropic.RateLimitError) {
-      return NextResponse.json({ error: "IA ocupada." }, { status: 503 });
-    }
-    if (error instanceof Anthropic.APIError) {
-      console.error("clara chat:", error.status, error.message);
-      return NextResponse.json({ error: "Falha na IA." }, { status: 502 });
-    }
-    console.error("clara chat:", error);
+    console.error("niko chat:", error);
     return NextResponse.json({ error: "Falha na IA." }, { status: 502 });
   }
 }
