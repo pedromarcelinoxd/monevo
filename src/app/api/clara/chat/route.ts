@@ -1,4 +1,4 @@
-import { ApiError, GoogleGenAI, type Content } from "@google/genai";
+import { ApiError, GoogleGenAI, ThinkingLevel, type Content } from "@google/genai";
 import { NextRequest, NextResponse } from "next/server";
 import { CLARA_PERSONA } from "@/lib/clara-mock-agent";
 
@@ -15,7 +15,10 @@ const SYSTEM = `${CLARA_PERSONA}
 
 Você é o assistente do Monevo, um app de finanças e organização pessoal.
 Responda em português do Brasil, em no máximo 4 frases curtas, sem markdown (sem negrito, títulos ou listas com asterisco).
-Use só os números dos dados do usuário que vêm junto da pergunta. Se a resposta não estiver nos dados, diga que não tem essa informação.
+Responda direto ao que a última mensagem do usuário pede. Não se apresente, não diga seu nome e não cumprimente, a não ser que a mensagem seja só um cumprimento; nesse caso responda com uma frase curta.
+Não repita informações que você já deu na conversa e não termine com "Como posso te ajudar?".
+Pedidos de dica ou conselho: dê dicas concretas baseadas nos gastos reais do usuário (por exemplo, a categoria que mais pesou no mês e quanto daria para economizar).
+Use só os números dos dados do usuário abaixo. Se a resposta não estiver nos dados, diga que não tem essa informação.
 Você não cria, altera nem apaga nada no app. Para anotar um gasto, o usuário pode escrever, por exemplo, "gastei 20 no mercado".
 Quando fizer sentido, indique a tela do app: Início, Lançamentos, Contas a pagar, Recorrentes, Orçamento, Dívidas, Investimentos, Metas, Relatórios, Agenda, Tarefas.`;
 
@@ -59,18 +62,31 @@ export async function POST(request: NextRequest) {
     if (!contents.length && turn.role !== "user") continue;
     contents.push({ role: turn.role === "user" ? "user" : "model", parts: [{ text: turn.text }] });
   }
-  contents.push({
-    role: "user",
-    parts: [{ text: `Dados do usuário agora:\n${context || "(sem dados)"}\n\nPergunta: ${message}` }],
-  });
+  contents.push({ role: "user", parts: [{ text: message }] });
+  const systemInstruction = `${SYSTEM}\n\nDados do usuário agora:\n${context || "(sem dados)"}`;
 
   const ai = new GoogleGenAI({ apiKey });
-  try {
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
+  const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+  const ask = (fast: boolean) =>
+    ai.models.generateContent({
+      model,
       contents,
-      config: { systemInstruction: SYSTEM, maxOutputTokens: 2_000 },
+      config: {
+        systemInstruction,
+        maxOutputTokens: 2_000,
+        // Pensar pouco deixa a resposta rápida; perguntas do chat são simples.
+        ...(fast ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
+      },
     });
+  try {
+    let response;
+    try {
+      response = await ask(true);
+    } catch (error) {
+      // Modelo sem suporte ao nível mínimo de raciocínio: tenta sem ele.
+      if (error instanceof ApiError && error.status === 400) response = await ask(false);
+      else throw error;
+    }
     const reply = (response.text ?? "").replace(/—/g, ",").trim();
     if (!reply) return NextResponse.json({ error: "Resposta vazia." }, { status: 502 });
     return NextResponse.json({ reply });
