@@ -20,6 +20,35 @@ const piggyTotal = () => piggies().reduce((a, p) => a + pgStats(p).bal, 0);
 const piggyYield = () => piggies().reduce((a, p) => a + pgStats(p).yld, 0);
 const pgRound = (n) => Math.round(n * 100) / 100;
 
+/* ---------- Ligação com as Transações ----------
+   Guardar cria uma despesa "Cofrinho" (sai do saldo) e Resgatar cria uma receita "Cofrinho" (volta para o saldo).
+   O lançamento guarda pgId/pgMv; a movimentação guarda txId. O lançamento manda: se for editado,
+   a movimentação acompanha (valor, data e direção); se for excluído, a movimentação some junto. */
+const PG_CAT = 'Cofrinho';
+function pgTxFor(p, m) {
+  const out = m.kind === 'out';
+  return { id: uid(), kind: out ? 'Renda' : 'Gasto variável', type: out ? 'receita' : 'despesa', category: PG_CAT,
+    desc: `${out ? 'Resgate de' : 'Guardado em'} ${p.name}`, amount: m.amount, date: m.date, due: out ? '' : m.date,
+    paid: true, paidDate: m.date, pgId: p.id, pgMv: m.id };
+}
+function pgLinkTx(p, m) { const t = pgTxFor(p, m); m.txId = t.id; state.transactions.push(t); return t; }
+/** Chamado em todo save(): mantém cofrinhos e lançamentos ligados em sincronia. */
+function pgReconcile() {
+  const byId = new Map(state.transactions.map((t) => [t.id, t]));
+  piggies().forEach((p) => {
+    p.moves = (p.moves || []).filter((m) => {
+      if (!m.txId) return true;
+      const t = byId.get(m.txId);
+      if (!t) return false;                                   // lançamento excluído: a movimentação vai junto
+      m.amount = pgRound(t.amount); m.date = t.date; m.kind = t.type === 'receita' ? 'out' : 'in';
+      return true;
+    });
+  });
+  // Lançamento que aponta para cofrinho/movimentação que não existe mais: vira lançamento comum
+  const alive = new Set(piggies().flatMap((p) => p.moves.filter((m) => m.txId).map((m) => m.txId)));
+  state.transactions.forEach((t) => { if (t.pgMv && !alive.has(t.id)) { delete t.pgId; delete t.pgMv; } });
+}
+
 function renderPiggies() {
   const el = byId('piggies'); if (!el) return;
   const list = piggies();
@@ -59,6 +88,8 @@ function editPiggy(id) {
   });
 }
 
+const PG_TX_IN = ['Lançar como saída do saldo', 'Não lançar (o dinheiro já saiu do saldo)'];
+const PG_TX_OUT = ['Lançar como entrada no saldo', 'Não lançar'];
 /** Guardar ou resgatar. */
 function piggyMove(id, kind) {
   const p = pgFind(id); if (!p) return;
@@ -68,9 +99,13 @@ function piggyMove(id, kind) {
       check: (v) => (kind === 'out' && +v > pgRound(bal) + 0.001 ? `O saldo do cofrinho é ${brl(bal)}.` : '') },
     { name: 'date', label: 'Data', type: 'date', required: true },
     { name: 'note', label: 'Observação (opcional)', type: 'text' },
-  ], { date: today() }, (d) => {
-    (p.moves ||= []).push({ id: uid(), date: d.date, kind, amount: pgRound(d.amount), note: d.note });
-    save(); toast(kind === 'in' ? `${brl(d.amount)} guardados` : `${brl(d.amount)} resgatados`);
+    { name: 'tx', label: 'Nas Transações', type: 'select', options: kind === 'in' ? PG_TX_IN : PG_TX_OUT },
+  ], { date: today(), tx: (kind === 'in' ? PG_TX_IN : PG_TX_OUT)[0] }, (d) => {
+    const m = { id: uid(), date: d.date, kind, amount: pgRound(d.amount), note: d.note };
+    (p.moves ||= []).push(m);
+    const linked = d.tx.startsWith('Lançar');
+    if (linked) pgLinkTx(p, m);
+    save(); toast(`${brl(d.amount)} ${kind === 'in' ? 'guardados' : 'resgatados'}${linked ? (kind === 'in' ? ' · saiu do saldo' : ' · voltou para o saldo') : ''}`);
   });
 }
 
@@ -99,7 +134,7 @@ function piggyLog(id) {
     const sign = (m) => (m.kind === 'out' || m.amount < 0 ? '−' : '+');
     form.innerHTML = `<p class="hint">Saldo: <b>${brl(pgStats(p).bal)}</b></p><div class="scroll"><table class="pg-log">
       <tr><th>Data</th><th>Movimentação</th><th class="num">Valor</th><th><span class="sr">Ações</span></th></tr>
-      ${mv.map((m) => `<tr><td>${fmtShort(m.date)}</td><td class="desc"><strong>${m.kind === 'yield' && m.amount < 0 ? 'Ajuste' : PG_KIND[m.kind]}</strong>${m.note ? `<br><small>${esc(m.note)}</small>` : ''}</td>
+      ${mv.map((m) => `<tr><td>${fmtShort(m.date)}</td><td class="desc"><strong>${m.kind === 'yield' && m.amount < 0 ? 'Ajuste' : PG_KIND[m.kind]}</strong>${m.note ? `<br><small>${esc(m.note)}</small>` : ''}${m.kind === 'yield' ? '' : m.txId ? `<br><small class="pg-linked">${icon('swap')}Nas Transações</small>` : `<br><button type="button" class="pg-link" data-pg-tx="${m.id}">${icon('swap')}Lançar nas Transações</button>`}</td>
         <td class="num ${m.kind === 'out' || m.amount < 0 ? 'neg' : 'pos'}">${sign(m)} ${brl(Math.abs(m.amount))}</td>
         ${acts(ib('trash', 'Excluir movimentação', `data-pg-mv="${m.id}"`, 'del'))}</tr>`).join('') || `<tr><td colspan="4" class="empty">Nenhuma movimentação ainda.</td></tr>`}
     </table></div><div class="actions"><button class="btn">Fechar</button></div>`;
@@ -108,9 +143,14 @@ function piggyLog(id) {
   draw();
   form.onsubmit = (e) => { e.preventDefault(); dlg.close(); };
   form.onclick = async (e) => {
+    const l = e.target.closest('[data-pg-tx]');
+    if (l) { const m = p.moves.find((x) => x.id === l.dataset.pgTx); if (m && !m.txId) { pgLinkTx(p, m); save(); draw(); toast(m.kind === 'in' ? 'Lançado como saída do saldo' : 'Lançado como entrada no saldo'); } return; }
     const b = e.target.closest('[data-pg-mv]'); if (!b) return;
-    if (!(await ask('Excluir esta movimentação? O saldo do cofrinho será recalculado.', 'Excluir'))) return;
-    p.moves = p.moves.filter((m) => m.id !== b.dataset.pgMv); save(); draw();
+    const m = p.moves.find((x) => x.id === b.dataset.pgMv);
+    if (!(await ask(`Excluir esta movimentação? O saldo do cofrinho será recalculado${m?.txId ? ' e o lançamento nas Transações também será excluído' : ''}.`, 'Excluir'))) return;
+    p.moves = p.moves.filter((x) => x.id !== b.dataset.pgMv);
+    if (m?.txId) state.transactions = state.transactions.filter((t) => t.id !== m.txId);
+    save(); draw();
   };
   if (!dlg.open) dlg.showModal();
 }
@@ -126,7 +166,8 @@ document.addEventListener('click', async (e) => {
   if (act === 'del') {
     const p = pgFind(id); if (!p) return;
     const bal = pgStats(p).bal;
-    if (await ask(`Excluir o cofrinho “${p.name}”${bal ? ` (saldo de ${brl(bal)})` : ''} e todo o extrato?`, 'Excluir')) {
+    const nTx = (p.moves || []).filter((m) => m.txId).length;
+    if (await ask(`Excluir o cofrinho “${p.name}”${bal ? ` (saldo de ${brl(bal)})` : ''} e todo o extrato?${nTx ? ` ${plural(nTx, 'lançamento continua', 'lançamentos continuam')} nas Transações.` : ''}`, 'Excluir')) {
       state.piggies = piggies().filter((x) => x.id !== id); save(); toast('Cofrinho excluído');
     }
   }

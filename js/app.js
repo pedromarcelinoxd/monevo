@@ -8,8 +8,8 @@
 
 /* ---------- 1. ESTADO E PERSISTÊNCIA (localStorage) ---------- */
 let KEY = 'caderno_contas_v1';   // com a nuvem ligada, o cloud.js troca por uma chave por usuário
-const CATS_DESPESA = ['Moradia', 'Alimentação', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Compras', 'Contas', 'Outros'];
-const CATS_RECEITA = ['Salário', 'Freelance', 'Rendimentos', 'Outros'];
+const CATS_DESPESA = ['Moradia', 'Alimentação', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Compras', 'Contas', 'Outros', 'Cofrinho'];
+const CATS_RECEITA = ['Salário', 'Freelance', 'Rendimentos', 'Outros', 'Cofrinho'];
 const TIPOS_INV = ['Renda fixa', 'Ações', 'Fundos', 'FIIs', 'Cripto', 'Outros'];
 const KINDS = ['Renda', 'Gasto fixo', 'Gasto variável'];
 
@@ -21,7 +21,7 @@ function load() {
 let state = load();
 
 /** Salva no navegador e redesenha a tela. */
-function save() { applyRecurring(); localStorage.setItem(KEY, JSON.stringify(state)); renderAll(); if (typeof cloudChanged === 'function') cloudChanged(); }
+function save() { applyRecurring(); if (typeof pgReconcile === 'function') pgReconcile(); localStorage.setItem(KEY, JSON.stringify(state)); renderAll(); if (typeof cloudChanged === 'function') cloudChanged(); }
 
 /* ---------- 2. UTILIDADES ---------- */
 const $ = (s) => document.querySelector(s);
@@ -271,7 +271,7 @@ function txRow(t) {
   const main = st || t.type === 'receita' ? (open
     ? `<button class="mini go" data-act="pay-tx" data-id="${t.id}">${t.type === 'receita' ? 'Receber' : 'Pagar'}</button>`
     : ib('history', t.type === 'receita' ? 'Desfazer recebimento' : 'Desfazer pagamento', `data-act="pay-tx" data-id="${t.id}"`)) : '';
-  return `<tr class="${st === 'vencido' ? 'late' : t.type === 'receita' && t.paid === false ? 'future' : ''}"><td title="${fmtDate(t.date)}">${fmtShort(t.date)}</td><td class="desc"><strong>${esc(t.desc)}</strong>${t.ruleId ? `<span class="rec-ic" title="Gerado por parcela/recorrência">${icon('repeat')}</span>` : ''}<br><small>${t.kind}</small></td><td>${catTag(t.category)}</td>
+  return `<tr class="${st === 'vencido' ? 'late' : t.type === 'receita' && t.paid === false ? 'future' : ''}"><td title="${fmtDate(t.date)}">${fmtShort(t.date)}</td><td class="desc"><strong>${esc(t.desc)}</strong>${t.ruleId ? `<span class="rec-ic" title="Gerado por parcela/recorrência">${icon('repeat')}</span>` : ''}${t.pgMv ? `<span class="rec-ic" title="Ligado ao cofrinho: editar ou excluir aqui também atualiza o cofrinho">${icon('piggy')}</span>` : ''}<br><small>${t.kind}</small></td><td>${catTag(t.category)}</td>
     <td>${badge(t)}</td>
     <td class="num ${t.type === 'receita' ? 'pos' : 'neg'}">${t.type === 'receita' ? '+' : '−'} ${brl(t.amount)}</td>
     ${acts(main, ib('copy', 'Duplicar', `data-act="dup-tx" data-id="${t.id}"`), ib('edit', 'Editar', `data-act="edit-tx" data-id="${t.id}"`), ib('trash', 'Excluir', `data-act="del-tx" data-id="${t.id}"`, 'del'))}</tr>`;
@@ -350,7 +350,7 @@ function editTransaction(id) {
     { name: 'rec', label: 'Situação da receita', type: 'select', options: ['Recebido', 'A receber'] },
   ], { ...t, rec: t.paid === false ? 'A receber' : 'Recebido', due: t.due || t.date, pay: t.paid === false ? 'Não pago' : 'Pago', paidDate: t.paidDate || (id ? '' : today()) }, (d) => {
     const exp = d.kind !== 'Renda', paid = exp ? d.pay === 'Pago' : d.rec === 'Recebido' && d.date <= today();
-    const item = { ...(t.ruleId ? { ruleId: t.ruleId, ym: t.ym } : {}), ...(t.paidAmount ? { paidAmount: t.paidAmount, payments: t.payments } : {}), id: id || uid(), kind: d.kind, type: exp ? 'despesa' : 'receita', desc: d.desc, amount: d.amount,
+    const item = { ...(t.ruleId ? { ruleId: t.ruleId, ym: t.ym } : {}), ...(t.pgMv ? { pgId: t.pgId, pgMv: t.pgMv } : {}), ...(t.paidAmount ? { paidAmount: t.paidAmount, payments: t.payments } : {}), id: id || uid(), kind: d.kind, type: exp ? 'despesa' : 'receita', desc: d.desc, amount: d.amount,
       category: d.category, date: d.date, due: exp ? d.due || d.date : '', paid, paidDate: paid ? (exp ? d.paidDate || d.date : d.date) : '' };
     state.transactions = id ? state.transactions.map((x) => (x.id === id ? item : x)) : [...state.transactions, item];
     const fut = !exp && d.rec === 'Recebido' && !paid; save(); toast(fut ? 'Data futura: lançada como “A receber”.' : id ? 'Lançamento atualizado' : 'Lançamento salvo', fut ? 'warn' : 'ok'); budgetToast(item);
@@ -410,7 +410,7 @@ function payTx(id) {
 /** Exclui um lançamento (com confirmação); se veio de recorrência, não será gerado de novo. */
 async function delTx(id) {
   const t = state.transactions.find((x) => x.id === id);
-  if (!(await ask(`Excluir “${t.desc}”?`, 'Excluir'))) return;
+  if (!(await ask(`Excluir “${t.desc}”?${t.pgMv ? ' A movimentação no cofrinho também será excluída.' : ''}`, 'Excluir'))) return;
   const r = t.ruleId && state.recurring.find((x) => x.id === t.ruleId); if (r) r.skip = [...(r.skip || []), t.ym];
   state.transactions = state.transactions.filter((x) => x.id !== id); save(); toast('Lançamento excluído');
 }

@@ -53,7 +53,7 @@ O `vercel.json` já aplica CSP e outros cabeçalhos de segurança (libera apenas
 - **Alertas** (sino): contas vencidas ou vencendo em 7 dias, orçamentos estourados e avisos de dívidas. As telas de resumo mostram só uma faixa curta com a contagem.
 - **Mês de referência** com setas no topo do Painel, Transações e Orçamento (no teclado, `←` e `→`).
 - **Ordenar Transações:** clique no título da coluna (Data, Descrição, Categoria, Situação ou Valor); clicar de novo inverte a ordem. A escolha fica salva.
-- **Cofrinhos** (aba Investimentos): cadastre cofrinhos e caixinhas do banco, use Guardar e Resgatar e, em “Atualizar saldo”, informe o saldo que o banco mostra para registrar o rendimento. Cada cofrinho tem extrato e meta opcional, e o total entra no patrimônio líquido.
+- **Cofrinhos** (aba Investimentos): cadastre cofrinhos e caixinhas do banco, use Guardar e Resgatar (que lançam nas Transações, na categoria “Cofrinho”: guardar sai do saldo, resgatar volta; editar ou excluir o lançamento atualiza o cofrinho) e, em “Atualizar saldo”, informe o saldo que o banco mostra para registrar o rendimento. Cada cofrinho tem extrato e meta opcional, e o total entra no patrimônio líquido.
 - **Atalhos:** `N` novo lançamento · `H` ocultar/mostrar valores.
 - **Configurações e dados** (rodapé do menu): tema claro/escuro, cor de destaque, backup, dados de exemplo e “Apagar tudo”.
 - **Celular:** menu lateral vira gaveta e há uma barra inferior com Início, Transações, Novo, Agenda e Mais.

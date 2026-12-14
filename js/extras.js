@@ -72,7 +72,7 @@ function setHide(on) {
 
 /* ---------- 4. DUPLICAR LANÇAMENTO (cria uma cópia e já abre para editar) ---------- */
 function dupTx(id) {
-  const t = state.transactions.find((x) => x.id === id), c = { ...t, id: uid(), date: today(), due: t.type === 'despesa' ? today() : '', paid: false, paidDate: '' };
+  const t = state.transactions.find((x) => x.id === id), c = { ...t, pgId: undefined, pgMv: undefined, id: uid(), date: today(), due: t.type === 'despesa' ? today() : '', paid: false, paidDate: '' };
   ['ruleId', 'ym', 'payments', 'paidAmount'].forEach((k) => delete c[k]);
   state.transactions.push(c); save(); toast('Lançamento duplicado: ajuste os dados e salve.'); editTransaction(c.id);
 }
