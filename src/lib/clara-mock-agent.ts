@@ -44,6 +44,13 @@ import {
   wantsRecurrings,
   type ClaraAgentCard,
 } from "@/lib/clara-agent-insights";
+import {
+  parseQuickEntry,
+  parseSpendUntil,
+  quickEntryReply,
+  spendUntilReply,
+  type QuickEntry,
+} from "@/lib/clara-quick-entry";
 import type { Account, Connection, FinanceData } from "@/lib/types";
 import type { AgentStep } from "@ui-sdk/react/agent";
 
@@ -74,11 +81,17 @@ export type ClaraSuggestion = {
   prompt: string;
 };
 
-export type ClaraUndoEntry = {
-  type: "complete-goal";
-  goalId: string;
-  label: string;
-};
+export type ClaraUndoEntry =
+  | {
+      type: "complete-goal";
+      goalId: string;
+      label: string;
+    }
+  | {
+      type: "add-transaction";
+      transactionId: string;
+      label: string;
+    };
 
 export type ClaraAgentAction =
   | {
@@ -87,6 +100,10 @@ export type ClaraAgentAction =
     }
   | {
       type: "undo";
+    }
+  | {
+      type: "add-transaction";
+      entry: QuickEntry;
     };
 
 export type ClaraMockResult = {
@@ -123,6 +140,18 @@ const SUGGEST_BIGGEST: ClaraSuggestion = {
   label: "Maior gasto",
   prompt: "Qual foi o meu maior gasto este mês?",
 };
+const SUGGEST_UNDO: ClaraSuggestion = {
+  id: "undo",
+  label: "Desfazer",
+  prompt: "Desfazer",
+};
+
+const SUGGEST_OPEN_TRANSACTIONS: ClaraSuggestion = {
+  id: "open-transactions",
+  label: "Ver lançamentos",
+  prompt: "Abre Lançamentos",
+};
+
 const SUGGEST_HELP: ClaraSuggestion = {
   id: "help",
   label: "/help",
@@ -420,9 +449,33 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
         suggestions: [SUGGEST_GOALS, SUGGEST_HELP],
       };
     }
+    if (last.type === "add-transaction") {
+      return {
+        reply: `Beleza: vou apagar o lançamento “${last.label}”.`,
+        action: { type: "undo" },
+        suggestions: [SUGGEST_PACE, SUGGEST_SUMMARY],
+      };
+    }
     return {
       reply: "Essa última ação eu ainda não sei desfazer, meu bem.",
       suggestions: [SUGGEST_HELP],
+    };
+  }
+
+  const entry = parseQuickEntry(text, input.data);
+  if (entry) {
+    return {
+      reply: quickEntryReply(entry),
+      action: { type: "add-transaction", entry },
+      suggestions: [SUGGEST_UNDO, SUGGEST_PACE, SUGGEST_OPEN_TRANSACTIONS],
+    };
+  }
+
+  const spendUntil = parseSpendUntil(text);
+  if (spendUntil) {
+    return {
+      reply: spendUntilReply(input.data, spendUntil),
+      suggestions: [SUGGEST_PENDING, SUGGEST_PACE, SUGGEST_SUMMARY],
     };
   }
 

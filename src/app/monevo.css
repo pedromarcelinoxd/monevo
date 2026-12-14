@@ -918,7 +918,7 @@ html:not(.dark) .brand-type.monevo-wordmark {
     transform: none;
     max-width: none;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;
     gap: 0;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
@@ -986,12 +986,10 @@ html:not(.dark) .brand-type.monevo-wordmark {
     color: var(--primary-foreground);
     opacity: 0.9;
   }
-  /* A Clara fica na barra de abas; a bolha flutuante só aparece com a conversa minimizada. */
-  .clara-agent-launcher[aria-label="Abrir novo chat do agente"] {
-    display: none !important;
-  }
+  /* A Clara flutua acima da barra, à direita. */
   .clara-agent-launcher {
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 16px !important;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important;
   }
   .main-content {
     padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));

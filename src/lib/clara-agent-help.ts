@@ -13,6 +13,18 @@ export type ClaraHelpCard = {
 /** Catálogo fixo do que o mock sabe responder hoje. */
 export const CLARA_HELP_PROMPTS: ClaraHelpPrompt[] = [
   {
+    id: "add-entry",
+    label: "Anotar gasto ou entrada",
+    prompt: "Gastei 20 reais no mercado",
+    detail: "Também aceita “recebi 500 de freela”, “ontem” e “em dinheiro”.",
+  },
+  {
+    id: "spend-until",
+    label: "Quanto cabe até um dia",
+    prompt: "Quanto posso gastar até sábado?",
+    detail: "Desconta as contas que vencem até lá.",
+  },
+  {
     id: "balances",
     label: "Saldos das contas",
     prompt: "Quanto tenho nas contas?",

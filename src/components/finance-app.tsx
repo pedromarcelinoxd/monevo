@@ -1050,18 +1050,6 @@ export function FinanceApp() {
             </button>
             <button
               type="button"
-              className="mobile-navigation-tab"
-              aria-current={view === "clara" && !sidebar ? "page" : undefined}
-              onClick={() => {
-                setSidebar(false);
-                navigate("clara");
-              }}
-            >
-              <ChatCircle size={21} />
-              <span>Clara</span>
-            </button>
-            <button
-              type="button"
               className="mobile-navigation-tab mobile-navigation-menu"
               aria-label={sidebar ? "Fechar menu" : "Abrir menu"}
               aria-controls="main-navigation"

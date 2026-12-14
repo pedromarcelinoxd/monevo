@@ -1,0 +1,333 @@
+import { categorizeTransaction, normalizeText } from "@/lib/categorize";
+import { categoryFits, categoryKinds } from "@/lib/category-kind";
+import { paceInsight } from "@/lib/clara-agent-insights";
+import { localDate, money } from "@/lib/format";
+import type { FinanceData } from "@/lib/types";
+
+/**
+ * Entende frases curtas do chat da Clara, sem IA:
+ * - "gastei 20 reais no mercado" / "recebi 500 de freela" → lançamento;
+ * - "quanto posso gastar no sábado no shopping?" → quanto cabe até o dia.
+ */
+
+export type QuickEntry = {
+  kind: "expense" | "income";
+  amount: number; // centavos
+  description: string;
+  category: string;
+  date: string;
+  status: "paid" | "pending";
+  /** Pago ou recebido em dinheiro (vai para a Carteira). */
+  cash: boolean;
+};
+
+const EXPENSE_VERB =
+  /\b(gastei|paguei|comprei|torrei|gastamos|pagamos|compramos|gasto de|saiu|saida de)\b/;
+const INCOME_VERB =
+  /\b(recebi|ganhei|entrou|caiu|recebemos|ganhamos|entrada de)\b/;
+const QUESTION_START =
+  /^(quanto|qual|quais|onde|quando|como|por que|porque|sera|será)\b/;
+
+const WEEKDAYS: Record<string, number> = {
+  domingo: 0,
+  segunda: 1,
+  "segunda-feira": 1,
+  terca: 2,
+  "terca-feira": 2,
+  quarta: 3,
+  "quarta-feira": 3,
+  quinta: 4,
+  "quinta-feira": 4,
+  sexta: 5,
+  "sexta-feira": 5,
+  sabado: 6,
+};
+
+/** Palavra do texto → categorias candidatas, na ordem de preferência. */
+const KEYWORD_CATEGORIES: [RegExp, string[]][] = [
+  [/\b(mercado|supermercado|feira|hortifruti|acougue|atacadao|assai|padaria|sacolao)\b/, ["Alimentação", "Mercado"]],
+  [/\b(restaurante|lanche|lanchonete|almoco|janta|jantar|pizza|hamburguer|ifood|bar|cafe|cafeteria|sorvete|delivery)\b/, ["Restaurantes", "Alimentação"]],
+  [/\b(uber|99|taxi|onibus|metro|gasolina|combustivel|posto|estacionamento|pedagio|passagem)\b/, ["Transporte"]],
+  [/\b(farmacia|remedio|medico|consulta|exame|dentista|academia)\b/, ["Saúde"]],
+  [/\b(barbeiro|cabelo|corte)\b/, ["Barbeiro"]],
+  [/\b(pet|racao|veterinario|petshop)\b/, ["Pets"]],
+  [/\b(luz|energia|agua|aluguel|condominio|internet|gas|iptu)\b/, ["Contas da casa", "Moradia"]],
+  [/\b(netflix|spotify|assinatura|streaming)\b/, ["Assinaturas"]],
+  [/\b(shopping|roupa|roupas|tenis|loja|presente|sapato|camiseta)\b/, ["Compras"]],
+  [/\b(jogo|game|steam|playstation|xbox)\b/, ["Jogos"]],
+  [/\b(curso|faculdade|livro|escola|mensalidade)\b/, ["Educação"]],
+  [/\b(salario|pagamento do trabalho)\b/, ["Salário"]],
+  [/\b(freela|freelance|bico|job)\b/, ["Freelance", "Freela"]],
+  [/\b(reembolso|estorno|cashback)\b/, ["Reembolso", "Reembolsos"]],
+];
+
+const FILLER =
+  /\b(clara|eu|hoje|ontem|anteontem|agora|agorinha|la|aqui|um|uma|uns|umas|reais|real|conto|contos|pila|pilas|so|só|mais ou menos|tipo)\b/g;
+const PAYMENT_WORDS =
+  /\b(?:no|na|pelo|pela|com|em|via)\s+(?:pix|cartao|cartão|credito|crédito|debito|débito|dinheiro|especie|espécie|dinheiro vivo)\b/g;
+const LEADING_PREP =
+  /^(?:(?:no|na|nos|nas|em|com|de|do|da|dos|das|pro|pra|para|pela|pelo|o|a|os|as)\s+)+/;
+
+function plusDays(iso: string, days: number) {
+  const date = new Date(`${iso}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return localDate(date);
+}
+
+/** Lê "20", "20,50", "R$ 1.200", "2 mil" e devolve centavos. */
+export function parseAmount(text: string): { cents: number; raw: string } | null {
+  const pattern =
+    /(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(\s*mil\b)?(?:\s*(?:reais|real|conto|contos|pila|pilas)\b)?/g;
+  const matches = [...text.matchAll(pattern)];
+  if (!matches.length) return null;
+  // Prefere o número com "R$" ou "reais"; senão o primeiro que não é "dia 12".
+  const scored = matches
+    .filter((m) => !/\bdia\s+$/.test(text.slice(0, m.index)))
+    .map((m) => ({
+      m,
+      score: /r\$|reais|real|conto|pila|mil/.test(m[0]) ? 2 : 1,
+    }))
+    .sort((a, b) => b.score - a.score);
+  const best = scored[0]?.m;
+  if (!best) return null;
+  let number = best[1];
+  if (/^\d{1,3}(\.\d{3})+/.test(number)) number = number.replace(/\./g, "");
+  number = number.replace(",", ".");
+  let value = Number(number);
+  if (best[2]) value *= 1000;
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return { cents: Math.round(value * 100), raw: best[0] };
+}
+
+/** "hoje", "ontem", "anteontem", "dia 12", "sexta" (a última que passou). */
+function parsePastDate(text: string, today: string) {
+  if (/\banteontem\b/.test(text)) return plusDays(today, -2);
+  if (/\bontem\b/.test(text)) return plusDays(today, -1);
+  const day = text.match(/\bdia\s+(\d{1,2})\b/);
+  if (day) {
+    const n = Number(day[1]);
+    if (n >= 1 && n <= 31) {
+      const [y, m] = today.split("-").map(Number);
+      const thisMonth = `${y}-${String(m).padStart(2, "0")}-${String(n).padStart(2, "0")}`;
+      if (thisMonth <= today) return thisMonth;
+      const prev = new Date(y, m - 2, n, 12);
+      return localDate(prev);
+    }
+  }
+  for (const [name, weekday] of Object.entries(WEEKDAYS)) {
+    if (new RegExp(`\\b(?:na|no|nessa|nesse|essa|esse|ultima|ultimo)?\\s*${name}\\b`).test(text)) {
+      const current = new Date(`${today}T12:00:00`).getDay();
+      const back = (current - weekday + 7) % 7;
+      return plusDays(today, -back);
+    }
+  }
+  return today;
+}
+
+function titleCase(value: string) {
+  const trimmed = value.trim();
+  return trimmed ? trimmed.charAt(0).toLocaleUpperCase("pt-BR") + trimmed.slice(1) : trimmed;
+}
+
+/** Descrição: o que sobra depois de tirar verbo, valor, data e forma de pagamento. */
+function describe(original: string, amountRaw: string, kind: QuickEntry["kind"]) {
+  let text = original
+    .replace(/^\s*clara[,:!]?\s*/i, "")
+    .replace(amountRaw, " ")
+    .replace(/[?!.]+$/g, "");
+  let plain = normalizeText(text);
+  // Trabalha no texto normalizado, mas devolve com os acentos originais.
+  const keep: boolean[] = [...text].map(() => true);
+  const drop = (re: RegExp) => {
+    plain.replace(re, (match, ...rest) => {
+      const index = rest[rest.length - 2] as number;
+      for (let i = index; i < index + match.length; i++) keep[i] = false;
+      return match;
+    });
+  };
+  drop(new RegExp(EXPENSE_VERB.source, "g"));
+  drop(new RegExp(INCOME_VERB.source, "g"));
+  drop(PAYMENT_WORDS);
+  drop(/\bdia\s+\d{1,2}\b/g);
+  drop(/\b(?:na|no|nessa|nesse)?\s*(?:segunda|terca|quarta|quinta|sexta)(?:-feira)?\b|\b(?:no|nesse)?\s*(?:sabado|domingo)\b/g);
+  drop(FILLER);
+  text = [...text].filter((_, i) => keep[i]).join("");
+  plain = normalizeText(text).replace(/\s+/g, " ").trim();
+  text = text.replace(/\s+/g, " ").trim();
+  const lead = plain.match(LEADING_PREP);
+  if (lead) text = text.slice(lead[0].length);
+  text = text
+    .replace(/\s(?:de|por)\s+(?=(?:no|na|nos|nas|em)\s)/i, " ")
+    .replace(/\s+(?:de|do|da|no|na|em|com|por)$/i, "")
+    .trim();
+  if (!text) return kind === "income" ? "Entrada" : "Gasto";
+  return titleCase(text.slice(0, 80));
+}
+
+function pickCategory(
+  data: FinanceData,
+  text: string,
+  description: string,
+  kind: QuickEntry["kind"],
+) {
+  const kinds = categoryKinds(data);
+  const existing = data.categories.map((c) => c.name);
+  const fits = (name: string) => categoryFits(kinds.get(name), kind, name);
+  const byName = new Map(existing.map((name) => [normalizeText(name), name]));
+
+  // 1. Regras do usuário ("contém mercado" → Alimentação).
+  const ruled = categorizeTransaction(
+    { description, kind },
+    data.categoryRules,
+    { category: "", transferCategory: "" },
+  ).category;
+  if (ruled && fits(ruled)) return ruled;
+
+  // 2. Nome de categoria escrito na frase.
+  const plain = normalizeText(text);
+  for (const [normalized, name] of byName)
+    if (normalized.length > 2 && new RegExp(`\\b${normalized}\\b`).test(plain) && fits(name))
+      return name;
+
+  // 3. Palavras conhecidas.
+  for (const [pattern, candidates] of KEYWORD_CATEGORIES) {
+    if (!pattern.test(plain)) continue;
+    for (const candidate of candidates) {
+      const name = byName.get(normalizeText(candidate));
+      if (name && fits(name)) return name;
+    }
+  }
+  return byName.get("sem categoria") ?? "Sem categoria";
+}
+
+/** "gastei 20 reais no mercado" → lançamento pronto; null se não for um registro. */
+export function parseQuickEntry(
+  message: string,
+  data: FinanceData,
+  today = localDate(),
+): QuickEntry | null {
+  const original = message.trim();
+  const text = normalizeText(original).replace(/^\s*clara[,:!]?\s*/, "");
+  if (!text || text.includes("?") || QUESTION_START.test(text)) return null;
+  const expense = EXPENSE_VERB.test(text);
+  const income = !expense && INCOME_VERB.test(text);
+  if (!expense && !income) return null;
+  const amount = parseAmount(text);
+  if (!amount) return null;
+  const kind = income ? "income" : "expense";
+  const rawInOriginal =
+    original.match(new RegExp(amount.raw.replace(/[.*+?^${}()|[\]\\$]/g, "\\$&"), "i"))?.[0] ??
+    amount.raw;
+  const description = describe(original, rawInOriginal, kind);
+  const date = parsePastDate(text, today);
+  return {
+    kind,
+    amount: amount.cents,
+    description,
+    category: pickCategory(data, text, description, kind),
+    date,
+    status: date <= today ? "paid" : "pending",
+    cash: /\b(?:em|no|com)\s+(?:dinheiro|especie)\b|\bdinheiro vivo\b|\bem especie\b/.test(text),
+  };
+}
+
+export function quickEntryReply(entry: QuickEntry, today = localDate()) {
+  const when =
+    entry.date === today
+      ? "hoje"
+      : entry.date === plusDays(today, -1)
+        ? "ontem"
+        : entry.date.split("-").reverse().slice(0, 2).join("/");
+  const what = entry.kind === "income" ? "Entrada" : "Saída";
+  const where = entry.cash ? " na Carteira" : "";
+  return `Anotado, meu bem: ${what.toLowerCase()} de ${money(entry.amount)} em “${entry.description}”, categoria ${entry.category}, ${when}${where}. Se algo ficou errado, é só dizer “desfazer”.`;
+}
+
+/* ---------- Quanto posso gastar até um dia ---------- */
+
+export type SpendUntil = { date: string; label: string; place: string | null };
+
+/** "quanto posso gastar no sábado no shopping?" → sábado. null sem dia. */
+export function parseSpendUntil(message: string, today = localDate()): SpendUntil | null {
+  const text = normalizeText(message);
+  if (!/\b(posso|da pra|da para|consigo|pode|devo)\s+(gastar|torrar|usar)\b|\bquanto\s+(?:eu\s+)?(?:posso|da|consigo)\b/.test(text))
+    return null;
+  let date: string | null = null;
+  let label = "";
+  if (/\bamanha\b/.test(text)) {
+    date = plusDays(today, 1);
+    label = "amanhã";
+  } else if (/\bfim de semana\b|\bfds\b/.test(text)) {
+    const current = new Date(`${today}T12:00:00`).getDay();
+    date = plusDays(today, (7 - current) % 7);
+    label = "o fim de semana";
+  } else {
+    const day = text.match(/\b(?:ate o |ate |no )?dia\s+(\d{1,2})\b/);
+    if (day) {
+      const n = Number(day[1]);
+      const [y, m] = today.split("-").map(Number);
+      let target = new Date(y, m - 1, n, 12);
+      if (localDate(target) < today) target = new Date(y, m, n, 12);
+      date = localDate(target);
+      label = `o dia ${n}`;
+    } else {
+      for (const [name, weekday] of Object.entries(WEEKDAYS)) {
+        if (!new RegExp(`\\b${name}\\b`).test(text)) continue;
+        const current = new Date(`${today}T12:00:00`).getDay();
+        date = plusDays(today, (weekday - current + 7) % 7);
+        label = weekday === 6 || weekday === 0 ? `o ${name === "sabado" ? "sábado" : name}` : `a ${name.replace("terca", "terça")}`;
+        break;
+      }
+    }
+  }
+  if (!date) return null;
+  const placeMatch = text.match(/\b(?:no|na|em)\s+(shopping|mercado|feira|restaurante|bar|cinema|show|praia|viagem|loja|farmacia|posto|balada|parque|festa)\b/);
+  return { date, label, place: placeMatch?.[1] ?? null };
+}
+
+function dayDiff(a: string, b: string) {
+  return Math.round(
+    (new Date(`${b}T12:00:00`).getTime() - new Date(`${a}T12:00:00`).getTime()) / 86_400_000,
+  );
+}
+
+export function spendUntilReply(
+  data: FinanceData,
+  target: SpendUntil,
+  today = localDate(),
+) {
+  const pace = paceInsight(data, today.slice(0, 7));
+  const days = Math.max(1, dayDiff(today, target.date) + 1);
+  const sameMonth = target.date.slice(0, 7) === today.slice(0, 7);
+  if (pace.empty)
+    return "Ainda não tem um limite do mês definido, meu bem. Ajuste o plano na Visão geral e eu te digo quanto cabe até lá.";
+  const creditIds = new Set(
+    data.accounts.filter((a) => a.type === "CREDIT").map((a) => a.id),
+  );
+  const bills = data.transactions
+    .filter(
+      (t) =>
+        t.kind === "expense" &&
+        t.status === "pending" &&
+        t.date >= today &&
+        t.date <= target.date &&
+        (!t.accountId || !creditIds.has(t.accountId)),
+    )
+    .reduce((sum, t) => sum + t.amount, 0);
+  const budgetDays = sameMonth ? days : Math.max(1, pace.daysLeft);
+  const free = Math.max(
+    0,
+    Math.min(pace.remaining, pace.dailyAllowance * budgetDays) - bills,
+  );
+  const place = target.place ? ` no ${target.place}` : "";
+  const billsNote =
+    bills > 0 ? ` Já descontei ${money(bills)} de contas que vencem até lá.` : "";
+  if (pace.remaining <= 0 || free <= 0)
+    return `Até ${target.label} o ideal é segurar, meu bem: o limite do mês já está no fim.${billsNote} Se for${place}, vai só no essencial.`;
+  const perDay =
+    days > 1 ? ` Isso dá uns ${money(Math.round(free / days))} por dia.` : "";
+  const monthNote = sameMonth
+    ? ""
+    : " Contei só o que sobra deste mês, porque o limite do próximo ainda não começou.";
+  return `Até ${target.label} você pode gastar uns ${money(free)}${place} sem estourar o mês.${perDay}${billsNote}${monthNote}`;
+}

@@ -177,9 +177,83 @@ export function useClaraAgentChat({
           }
         }
 
+        const addAction =
+          result.action?.type === "add-transaction" ? result.action : null;
+        if (addAction) {
+          const { entry } = addAction;
+          try {
+            let accountId: string | null = null;
+            if (entry.cash) {
+              const cash = data.accounts.find(
+                (row) => row.manual && row.type === "CASH",
+              );
+              accountId = cash?.id ?? null;
+              if (!accountId) {
+                const created = await mutate(
+                  "accounts",
+                  { name: "Carteira", kind: "cash", openingBalance: 0 },
+                  "POST",
+                  { silent: true },
+                );
+                accountId = created?.id ?? null;
+              }
+            }
+            const saved = await mutate(
+              "transactions",
+              {
+                description: entry.description,
+                amount: entry.amount,
+                kind: entry.kind,
+                date: entry.date,
+                status: entry.status,
+                category: entry.category,
+                accountId,
+              },
+              "POST",
+              { silent: true },
+            );
+            setClaraLastUndo(
+              saved?.id
+                ? {
+                    type: "add-transaction",
+                    transactionId: saved.id,
+                    label: entry.description,
+                  }
+                : null,
+            );
+          } catch {
+            appendClaraChatMessages({
+              id: nextId(),
+              role: "assistant",
+              text: "Não consegui salvar esse lançamento agora, meu bem. Tenta pelo botão + da tela.",
+            });
+          }
+        }
+
         if (result.action?.type === "undo") {
           const last = store.lastUndo;
-          if (last?.type === "complete-goal") {
+          if (last?.type === "add-transaction") {
+            try {
+              await mutate(
+                "transactions",
+                { id: last.transactionId },
+                "DELETE",
+                { silent: true },
+              );
+              appendClaraChatMessages({
+                id: nextId(),
+                role: "assistant",
+                text: `Pronto: apaguei “${last.label}”.`,
+              });
+            } catch {
+              appendClaraChatMessages({
+                id: nextId(),
+                role: "assistant",
+                text: "Não consegui apagar agora, meu bem. Olha em Lançamentos.",
+              });
+            }
+            setClaraLastUndo(null);
+          } else if (last?.type === "complete-goal") {
             await new Promise((resolve) => setTimeout(resolve, 350));
             const goal = data.goals.find((row) => row.id === last.goalId);
             if (goal?.completed) {
