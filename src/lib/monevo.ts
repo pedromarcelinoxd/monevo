@@ -80,21 +80,39 @@ export const billsOn = (data: FinanceData, d: string) =>
 
 /* ---------- Saldo em conta ----------
    Tudo o que já entrou menos tudo o que já saiu, até hoje. O dinheiro guardado
-   em cofrinhos sai do saldo (as transferências de cofrinho entram aqui). */
-export function cashBalance(data: FinanceData, now = today()) {
+   em cofrinhos sai do saldo (as transferências de cofrinho entram aqui).
+
+   "Conta principal" é o dinheiro dos lançamentos sem conta manual. As contas
+   manuais (ex.: carteira) têm o saldo calculado no servidor. */
+export const manualAccounts = (data: FinanceData) =>
+  data.accounts.filter((a) => a.manual && a.currency === "BRL");
+
+export function mainBalance(data: FinanceData, now = today()) {
   const items = itemsOf(data);
+  const manual = new Set(manualAccounts(data).map((a) => a.id));
   const piggyTx = new Map<string, "in" | "out">();
   for (const p of items.piggies)
     for (const m of p.moves) if (m.txId && m.kind !== "yield") piggyTx.set(m.txId, m.kind);
   let total = 0;
   for (const t of data.transactions) {
     if (t.currency !== "BRL" || t.status !== "paid" || t.date > now) continue;
+    if (t.accountId && manual.has(t.accountId)) continue;
     if (t.kind === "income") total += t.amount;
     else if (t.kind === "expense") total -= t.amount;
+    else if (t.flow === "in") total += t.amount;
+    else if (t.flow === "out") total -= t.amount;
     else if (piggyTx.get(t.id) === "in") total -= t.amount;
     else if (piggyTx.get(t.id) === "out") total += t.amount;
   }
   return total;
+}
+
+/** Conta principal + contas manuais (o dinheiro disponível, fora dos cofrinhos). */
+export function cashBalance(data: FinanceData, now = today()) {
+  return (
+    mainBalance(data, now) +
+    manualAccounts(data).reduce((sum, a) => sum + a.balance, 0)
+  );
 }
 
 /* ---------- Cofrinhos ---------- */

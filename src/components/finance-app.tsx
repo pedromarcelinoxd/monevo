@@ -97,6 +97,7 @@ import {
   BillsView,
   BudgetView,
   DebtsView,
+  ManualAccountsSection,
   PiggiesSection,
   ReportsView,
 } from "./monevo-finance";
@@ -488,7 +489,11 @@ export function FinanceApp() {
   const mutate: Mutate = useCallback(
     async (resource, body, method = "POST", options) => {
       const endpoint =
-        resource === "items" ? "/api/items" : `/api/manage/${resource}`;
+        resource === "items"
+          ? "/api/items"
+          : resource === "accounts"
+            ? "/api/accounts"
+            : `/api/manage/${resource}`;
       const response = await fetch(`${endpoint}?mode=${mode}`, {
         method,
         headers: { "Content-Type": "application/json" },
@@ -659,7 +664,10 @@ export function FinanceApp() {
         mutate={mutate}
       />
     ) : (
-      <AccountsView {...props} syncing={syncing} sync={sync} />
+      <>
+        <ManualAccountsSection {...props} />
+        <AccountsView {...props} syncing={syncing} sync={sync} />
+      </>
     )
   ) : null;
   return (

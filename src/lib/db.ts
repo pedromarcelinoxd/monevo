@@ -5,7 +5,7 @@ import {
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
-import { monthKey } from "./format";
+import { localDate, monthKey } from "./format";
 import { hasLocalPluggyCredentials } from "./pluggy-credentials";
 import type {
   Account,
@@ -74,7 +74,7 @@ export function listPlanMonths(
   return plans;
 }
 
-const SCHEMA_VERSION = 44;
+const SCHEMA_VERSION = 45;
 const globalDb = globalThis as unknown as {
   financeDb?: Database.Database;
   financeDbSchemaVersion?: number;
@@ -1360,6 +1360,23 @@ export function db() {
         .prepare("INSERT INTO schema_migrations(version) VALUES(44)")
         .run();
     })();
+  if (
+    !database.prepare("SELECT 1 FROM schema_migrations WHERE version=45").get()
+  )
+    // Contas manuais (carteira com dinheiro em espécie etc.): o saldo é o
+    // inicial mais os lançamentos pagos ligados a elas. Transferências entre
+    // contas viram um par de lançamentos com o sentido (flow) de cada lado.
+    database.transaction(() => {
+      database.exec(`
+        ALTER TABLE accounts ADD COLUMN manual INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE accounts ADD COLUMN opening_balance INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE transactions ADD COLUMN flow TEXT CHECK(flow IN ('in','out'));
+        ALTER TABLE transactions ADD COLUMN transfer_group TEXT;
+      `);
+      database
+        .prepare("INSERT INTO schema_migrations(version) VALUES(45)")
+        .run();
+    })();
   globalDb.financeDb = database;
   globalDb.financeDbSchemaVersion = SCHEMA_VERSION;
   return database;
@@ -2162,12 +2179,30 @@ export function getData(mode: Mode): FinanceData {
     ),
     categoryRules: listCategoryRules(database, mode),
     merchantAssets: listMerchantAssets(database, mode),
-    accounts: query<Account>(
-      "SELECT id,name,institution,type,balance,available_credit_limit AS availableCreditLimit,credit_limit AS creditLimit,color,currency,item_id AS itemId FROM accounts WHERE mode=? ORDER BY rowid",
-    ),
+    // Contas manuais: saldo inicial + lançamentos pagos até hoje ligados a elas.
+    accounts: (
+      database
+        .prepare(
+          `SELECT a.id,a.name,a.institution,a.type,
+                  CASE WHEN a.manual=1 THEN a.opening_balance + COALESCE((
+                    SELECT SUM(CASE WHEN t.kind='income' THEN t.amount
+                                    WHEN t.kind='expense' THEN -t.amount
+                                    WHEN t.flow='in' THEN t.amount
+                                    WHEN t.flow='out' THEN -t.amount
+                                    ELSE 0 END)
+                    FROM transactions t
+                    WHERE t.mode=a.mode AND t.account_id=a.id AND t.status='paid' AND t.date<=?
+                  ),0) ELSE a.balance END AS balance,
+                  a.available_credit_limit AS availableCreditLimit,a.credit_limit AS creditLimit,
+                  a.color,a.currency,a.item_id AS itemId,a.manual,a.opening_balance AS openingBalance
+           FROM accounts a WHERE a.mode=? ORDER BY a.rowid`,
+        )
+        .all(localDate(), mode) as (Omit<Account, "manual"> & { manual: number })[]
+    ).map((account) => ({ ...account, manual: Boolean(account.manual) })),
     transactions: query<Transaction>(
       `SELECT id,description,amount,kind,date,status,category,account_id AS accountId,source,currency,
-              installment_number AS installmentNumber, installment_total AS installmentTotal
+              installment_number AS installmentNumber, installment_total AS installmentTotal,
+              flow, transfer_group AS transferGroup
        FROM transactions WHERE mode=? ORDER BY date DESC,rowid DESC`,
     ),
     investments: query<Investment>(
