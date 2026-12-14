@@ -1000,18 +1000,60 @@ export function FinanceApp() {
             aria-label="Navegação rápida"
             hidden={commandOpen || !!form}
           >
+            {(
+              [
+                ["today", "Início", House],
+                ["transactions", "Lançamentos", ArrowsLeftRight],
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                className="mobile-navigation-tab"
+                aria-label={label}
+                aria-current={view === id && !sidebar ? "page" : undefined}
+                onClick={() => {
+                  setSidebar(false);
+                  navigate(id);
+                }}
+              >
+                <Icon size={19} />
+              </button>
+            ))}
             <button
               type="button"
-              className="mobile-navigation-search"
+              className="mobile-navigation-add"
+              aria-label="Novo lançamento"
+              onClick={() => {
+                setSidebar(false);
+                setForm({ resource: "transactions", kind: "expense" });
+              }}
+            >
+              <Plus size={20} />
+            </button>
+            <button
+              type="button"
+              className="mobile-navigation-tab"
+              aria-label="Contas a pagar"
+              aria-current={view === "bills" && !sidebar ? "page" : undefined}
+              onClick={() => {
+                setSidebar(false);
+                navigate("bills");
+              }}
+            >
+              <Receipt size={19} />
+            </button>
+            <button
+              type="button"
+              className="mobile-navigation-tab"
+              aria-label="Buscar"
               onClick={() => {
                 setSidebar(false);
                 setCommandOpen(true);
               }}
             >
-              <MagnifyingGlass size={18} />
-              <span>Buscar</span>
+              <MagnifyingGlass size={19} />
             </button>
-            <span className="mobile-navigation-divider" aria-hidden="true" />
             <button
               type="button"
               className="mobile-navigation-menu"

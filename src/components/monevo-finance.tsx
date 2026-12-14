@@ -220,7 +220,7 @@ export function BillsView({ data, mutate, openForm }: MonevoProps) {
                           </small>
                         </button>
                         <StatusPill tone={st === "vencida" ? "negative" : st === "proxima" ? "warning" : "neutral"} size="sm">
-                          {st === "vencida" ? `Venceu há ${-d} dia(s)` : d === 0 ? "Vence hoje" : `Em ${d} dia(s)`}
+                          {st === "vencida" ? `Atrasada ${-d} ${-d === 1 ? "dia" : "dias"}` : d === 0 ? "Vence hoje" : `Em ${d} ${d === 1 ? "dia" : "dias"}`}
                         </StatusPill>
                         <Amount value={t.amount} className={t.kind === "income" ? "positive" : ""} />
                         <Button size="sm" variant="outline" onClick={() => settle(t)}>

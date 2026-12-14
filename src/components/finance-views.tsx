@@ -2631,6 +2631,15 @@ function TransactionTable({
                         {compact && account ? (
                           <small>{accountChannelLabel(account)}</small>
                         ) : null}
+                        <small className="transaction-mobile-meta">
+                          {categoryName} · {dateLabel(row.date)}
+                          {row.status === "pending" ? (
+                            <span className="transaction-mobile-pending">
+                              {" "}
+                              · Pendente
+                            </span>
+                          ) : null}
+                        </small>
                       </span>
                     </button>
                   </td>

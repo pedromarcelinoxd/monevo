@@ -908,3 +908,246 @@ html:not(.dark) .brand-type.monevo-wordmark {
 .monevo-toolbar .type-switch .segment-indicator {
   border-radius: 999px;
 }
+
+/* ---------- Celular: barra de abas ---------- */
+@media (max-width: 700px) {
+  .mobile-navigation:not([hidden]) {
+    left: 12px;
+    transform: none;
+    max-width: calc(100% - 88px);
+    gap: 2px;
+    border-radius: 18px;
+  }
+  .mobile-navigation .mobile-navigation-tab,
+  .mobile-navigation .mobile-navigation-menu {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 13px;
+  }
+  .mobile-navigation .mobile-navigation-tab[aria-current="page"] {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+  .mobile-navigation .mobile-navigation-add {
+    width: 46px;
+    height: 42px;
+    padding: 0;
+    margin: 0 2px;
+    border-radius: 13px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .mobile-navigation .mobile-navigation-add:hover {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    opacity: 0.9;
+  }
+}
+
+/* ---------- Celular: lista de lançamentos compacta ---------- */
+.transactions-table .transaction-name-text .transaction-mobile-meta {
+  display: none;
+}
+@media (max-width: 700px) {
+  .transactions-responsive .transactions-table tbody {
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .transactions-responsive .transactions-table tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .transactions-responsive .transactions-table tbody tr + tr {
+    border-top: 1px solid var(--border);
+  }
+  .transactions-responsive .transaction-category-cell,
+  .transactions-responsive .transaction-account-cell,
+  .transactions-responsive .table-date,
+  .transactions-responsive .transaction-status-cell,
+  .transactions-responsive .transaction-actions-cell {
+    display: none !important;
+  }
+  .transactions-responsive .transaction-desc {
+    grid-column: 1;
+    grid-row: 1;
+    padding-right: 0;
+  }
+  .transactions-responsive .transaction-amount {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+    font-size: 14px !important;
+    white-space: nowrap;
+  }
+  .transactions-responsive .transaction-name {
+    width: 100%;
+    text-align: left;
+  }
+  .transactions-responsive .transaction-name-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 2px;
+  }
+  .transactions-responsive .transaction-name strong {
+    font-size: 13px;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .transactions-responsive .transactions-table .transaction-name-text .transaction-mobile-meta {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .transaction-mobile-pending {
+    color: var(--warning, #d97706);
+  }
+}
+
+/* ---------- Celular: cartões de resumo compactos ---------- */
+@media (max-width: 700px) {
+  .summary-grid,
+  .summary-grid.monevo-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  /* Três cartões (ex.: Lançamentos) ficam lado a lado. */
+  .summary-grid:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .summary-grid .mini-stat.tuff-stat,
+  .summary-grid .mini-stat.tuff-stat.tuff-stat-with-chart {
+    min-height: 0;
+  }
+  .summary-grid .tuff-stat-chart {
+    display: none;
+  }
+  .summary-grid .tuff-stat > .tuff-finance-body,
+  .summary-grid .tuff-stat-with-chart > .tuff-finance-body {
+    gap: 6px;
+    padding: 10px 12px;
+  }
+  .summary-grid .tuff-stat:has(> [data-slot="surface-header"]) > .tuff-finance-body {
+    padding: 8px 12px 10px;
+  }
+  .summary-grid .tuff-stat .tuff-stat-value {
+    font-size: 17px;
+    letter-spacing: -0.4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .summary-grid .tuff-stat-heading p {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .summary-grid .tuff-stat [data-slot="surface-header"] {
+    padding: 10px 12px 6px;
+    gap: 8px;
+  }
+  .summary-grid .tuff-stat [data-slot="surface-header"] > :first-child:not(:only-child):has(svg) {
+    display: none;
+  }
+  .summary-grid .tuff-stat [data-slot="surface-header"] h2 {
+    font-size: 12px;
+  }
+  .summary-grid .tuff-stat [data-slot="surface-header"] p {
+    font-size: 10.5px;
+    line-height: 1.3;
+  }
+}
+@media (max-width: 700px) {
+  .summary-grid:has(> :nth-child(3):last-child) {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .summary-grid:has(> :nth-child(3):last-child) .tuff-stat-with-chart > .tuff-finance-body {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+  }
+  .summary-grid:has(> :nth-child(3):last-child) .tuff-stat-heading p {
+    font-size: 12px;
+  }
+  .summary-grid:has(> :nth-child(3):last-child) .tuff-stat .tuff-stat-value {
+    font-size: 16px;
+  }
+}
+
+/* ---------- Celular: linhas de contas (selo, valor e botão alinhados) ---------- */
+@media (max-width: 700px) {
+  .monevo-row:has(> :nth-child(5):last-child) {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 8px;
+  }
+  .monevo-row:has(> :nth-child(5):last-child) > :nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .monevo-row:has(> :nth-child(5):last-child) > :nth-child(2) {
+    grid-column: 2 / -1;
+    grid-row: 1;
+    flex-basis: auto;
+  }
+  .monevo-row:has(> :nth-child(5):last-child) > :nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .monevo-row:has(> :nth-child(5):last-child) > :nth-child(4) {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .monevo-row:has(> :nth-child(5):last-child) > :nth-child(5) {
+    grid-column: 4;
+    grid-row: 2;
+  }
+}
+
+/* ---------- Celular: cabeçalho de seção com abas quebra a linha ---------- */
+@media (max-width: 700px) {
+  .monevo-section [data-slot="surface-header"]:has(> div > .type-switch) {
+    flex-wrap: wrap;
+  }
+  .monevo-section [data-slot="surface-header"] > div:has(> .type-switch) {
+    flex: 1 0 100%;
+    order: 3;
+  }
+  .monevo-section [data-slot="surface-header"] > div > .type-switch {
+    width: 100%;
+  }
+  .monevo-section [data-slot="surface-header"] > div > .type-switch > button {
+    flex: 1;
+  }
+}
+@media (max-width: 700px) {
+  .monevo-row:has(> :nth-child(5):last-child) > :nth-child(3) {
+    font-size: 10px;
+    padding-inline: 7px;
+  }
+  .monevo-row:has(> :nth-child(5):last-child) > button:nth-child(5) {
+    padding-inline: 10px;
+    gap: 4px;
+  }
+}
