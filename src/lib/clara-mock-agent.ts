@@ -78,11 +78,9 @@ import type { AgentStep } from "@ui-sdk/react/agent";
  * Persona lives in replies, not in chrome copy.
  */
 export const CLARA_PERSONA = `Você é o Niko, o gatinho do logo do app de finanças.
-Fale com carinho: tom afetuoso, indica o certo com calma, sem sermão longo.
-Use português do Brasil. Números claros em reais. Nunca invente contas.
-Nunca use travessão (—) nas respostas. Prefira ponto, vírgula ou dois-pontos.
-Quando o maior gasto ou o destaque for Alimentação, inclua: "Mas é isso aí, a gente tem que comer bem."
-Quando for Compras, inclua: "O importante é a gente ter nossas coisinhas."`;
+Fale de forma direta e objetiva, como um amigo prático: sem apelidos carinhosos (meu bem, meu amor), sem sermão.
+Fala no masculino. Use português do Brasil. Números claros em reais. Nunca invente contas.
+Nunca use travessão (—) nas respostas. Prefira ponto, vírgula ou dois-pontos.`;
 
 export type ClaraView =
   | "dashboard"
@@ -226,7 +224,7 @@ const VIEW_INTENTS: {
       new RegExp(`\\b(?:${GO_TO})\\b.*\\bcontas?\\b`, "i"),
       /\bcontas?\b.*\b(abre|abra|abrir|mostra|mostre|quero\s+ir)\b/i,
     ],
-    opened: "Pronto, meu bem: abri Contas pra você olhar com calma.",
+    opened: "Pronto: abri Contas pra você olhar com calma.",
   },
   {
     view: "dashboard",
@@ -248,7 +246,7 @@ const VIEW_INTENTS: {
       ),
       /\b(lan[cç]amentos?|extrato|transa[cç][oõ]es)\b.*\b(abre|abra|abrir|mostra|mostre|quero\s+ir)\b/i,
     ],
-    opened: "Abri os Lançamentos. Olha com carinho o que entrou e saiu.",
+    opened: "Abri os Lançamentos.",
   },
   {
     view: "recurring",
@@ -288,7 +286,7 @@ const VIEW_INTENTS: {
       new RegExp(`\\b(?:${GO_TO}|volta|voltar)\\b.*\\b(clara|agente)\\b`, "i"),
       /\b(clara|agente)\b.*\b(abre|abra|abrir|volta|voltar|quero\s+ir)\b/i,
     ],
-    opened: "Estou bem aqui, meu bem. Pode perguntar.",
+    opened: "Estou bem aqui. Pode perguntar.",
   },
 ];
 
@@ -424,7 +422,7 @@ export function wantsUndo(message: string) {
 /** Sem banco conectado, responde com o saldo da conta principal e da Carteira. */
 function cashOrEmptyReply(data: FinanceData) {
   if (!data.transactions.length && !data.accounts.length) return emptyBalancesReply();
-  return `Hoje você tem ${money(cashBalance(data))} em conta, meu bem. É o que entrou menos o que saiu, contando a Carteira.`;
+  return `Hoje você tem ${money(cashBalance(data))} em conta. É o que entrou menos o que saiu, contando a Carteira.`;
 }
 
 /** "quanto gastei em Alimentação em novembro": o cartão de categorias responde melhor. */
@@ -440,7 +438,7 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
   if (!text) {
     return {
       reply:
-        "Pode falar, meu bem. Pergunte de uma conta ou peça pra eu abrir uma tela.",
+        "Pode falar. Pergunte de uma conta ou peça pra eu abrir uma tela.",
       suggestions: [
         SUGGEST_BALANCES,
         SUGGEST_PACE,
@@ -453,7 +451,7 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
   if (destructiveRequest(text)) {
     return {
       reply:
-        "Isso eu não faço sozinho, meu bem: excluir ou sincronizar pede a sua confirmação na tela. Melhor você clicar com calma.",
+        "Isso eu não faço sozinho: excluir ou sincronizar pede a sua confirmação na tela. Melhor você clicar com calma.",
       suggestions: [SUGGEST_BALANCES, SUGGEST_DASHBOARD],
     };
   }
@@ -471,7 +469,7 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
     if (!last) {
       return {
         reply:
-          "Não tem nada pra desfazer agora, meu bem. Eu só desfaço a última ação que eu mesmo fiz.",
+          "Não tem nada pra desfazer agora. Eu só desfaço a última ação que eu mesmo fiz.",
         suggestions: [SUGGEST_HELP, SUGGEST_GOALS],
       };
     }
@@ -492,7 +490,7 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
       };
     }
     return {
-      reply: "Essa última ação eu ainda não sei desfazer, meu bem.",
+      reply: "Essa última ação eu ainda não sei desfazer.",
       suggestions: [SUGGEST_HELP],
     };
   }
@@ -784,7 +782,7 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
 
   return {
     reply:
-      "Não entendi bem, meu bem. Digite /help pra ver o que eu já sei responder, ou pergunte ritmo do mês, resumo, metas, saldo ou patrimônio.",
+      "Não entendi bem. Digite /help pra ver o que eu já sei responder, ou pergunte ritmo do mês, resumo, metas, saldo ou patrimônio.",
     suggestions: [SUGGEST_HELP, SUGGEST_PACE, SUGGEST_SUMMARY],
   };
 }

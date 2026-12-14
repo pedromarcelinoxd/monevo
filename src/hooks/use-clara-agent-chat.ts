@@ -175,7 +175,7 @@ export function useClaraAgentChat({
               appendClaraChatMessages({
                 id: nextId(),
                 role: "assistant",
-                text: "Não consegui concluir a meta agora, meu bem. Tenta de novo pela tela de Metas.",
+                text: "Não consegui concluir a meta agora. Tenta de novo pela tela de Metas.",
               });
             }
           }
@@ -229,7 +229,7 @@ export function useClaraAgentChat({
             appendClaraChatMessages({
               id: nextId(),
               role: "assistant",
-              text: "Não consegui salvar esse lançamento agora, meu bem. Tenta pelo botão + da tela.",
+              text: "Não consegui salvar esse lançamento agora. Tenta pelo botão + da tela.",
             });
           }
         }
@@ -253,7 +253,7 @@ export function useClaraAgentChat({
               appendClaraChatMessages({
                 id: nextId(),
                 role: "assistant",
-                text: "Não consegui apagar agora, meu bem. Olha em Lançamentos.",
+                text: "Não consegui apagar agora. Olha em Lançamentos.",
               });
             }
             setClaraLastUndo(null);
@@ -273,7 +273,7 @@ export function useClaraAgentChat({
                 appendClaraChatMessages({
                   id: nextId(),
                   role: "assistant",
-                  text: "Não consegui desfazer agora, meu bem. Olha na tela de Metas.",
+                  text: "Não consegui desfazer agora. Olha na tela de Metas.",
                 });
               }
             } else {

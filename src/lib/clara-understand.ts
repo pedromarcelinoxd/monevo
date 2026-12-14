@@ -390,7 +390,7 @@ export function spentReply(message: string, data: FinanceData, today = localDate
   );
   const what = focus.label ? ` com ${focus.label}` : "";
   if (!rows.length)
-    return `Não achei gastos${what} ${period.label}, meu bem.`;
+    return `Não achei gastos${what} ${period.label}.`;
   const count = rows.length === 1 ? "1 lançamento" : `${rows.length} lançamentos`;
   const top = rows.length > 1 ? ` Os maiores: ${topItems(rows)}.` : "";
   return `${titleFirst(period.label)} você gastou ${money(sum(rows))}${what}, em ${count}.${top}`;
@@ -412,7 +412,7 @@ export function earnedReply(message: string, data: FinanceData, today = localDat
       matchesFocus(t, focus),
   );
   const what = focus.label ? ` de ${focus.label}` : "";
-  if (!rows.length) return `Não achei entradas${what} ${period.label}, meu bem.`;
+  if (!rows.length) return `Não achei entradas${what} ${period.label}.`;
   const top = rows.length > 1 ? ` As maiores: ${topItems(rows)}.` : "";
   return `${titleFirst(period.label)} entraram ${money(sum(rows))}${what}.${top}`;
 }
@@ -466,7 +466,7 @@ export function billsReply(message: string, data: FinanceData, today = localDate
   const lateNote = late.length
     ? ` E tem ${money(sum(late))} de contas atrasadas.`
     : "";
-  if (!moves.length) return `Nada pra pagar ${period.label}, meu bem.${lateNote}`;
+  if (!moves.length) return `Nada pra pagar ${period.label}.${lateNote}`;
   const list = moves
     .slice(0, 5)
     .map((row) => `${row.description} ${money(row.amount)} (${shortDate(row.date)})`)
@@ -487,14 +487,14 @@ export function affordReply(message: string, data: FinanceData, today = localDat
   const when = target.date === today ? "hoje" : `até ${target.label}`;
   const value = money(amount.cents);
   if (amount.cents <= room.free)
-    return `Dá sim, meu bem. ${titleFirst(when)} cabem uns ${money(room.free)} sem estourar o mês; gastando ${value}, ainda sobram ${money(room.free - amount.cents)}.`;
+    return `Dá sim. ${titleFirst(when)} cabem uns ${money(room.free)} sem estourar o mês; gastando ${value}, ainda sobram ${money(room.free - amount.cents)}.`;
   if (amount.cents <= room.afterBills) {
     const over = room.limitSet
       ? `passa do limite do mês em ${money(amount.cents - room.free)}`
       : "aperta";
     return `Dá, mas ${over}. ${titleFirst(when)}, depois das contas, sobram ${money(room.afterBills)} em conta, então você não fica no vermelho. Se puder esperar, melhor.`;
   }
-  return `Melhor não, meu bem: ${when}, depois das contas, sobram só ${money(Math.max(0, room.afterBills))} em conta. Faltariam ${money(amount.cents - Math.max(0, room.afterBills))} pra ${value}.`;
+  return `Melhor não: ${when}, depois das contas, sobram só ${money(Math.max(0, room.afterBills))} em conta. Faltariam ${money(amount.cents - Math.max(0, room.afterBills))} pra ${value}.`;
 }
 
 /** "qual foi meu último gasto?", "o que eu lancei por último?". */
@@ -507,7 +507,7 @@ export function lastEntryReply(message: string, data: FinanceData, today = local
     .filter((t) => (income ? t.kind === "income" : t.kind === "expense") && t.date <= today)
     .sort((a, b) => b.date.localeCompare(a.date));
   const last = rows[0];
-  if (!last) return "Ainda não tem lançamento, meu bem.";
+  if (!last) return "Ainda não tem lançamento.";
   return `${income ? "A última entrada" : "O último gasto"} foi ${last.description}, ${money(last.amount)} em ${shortDate(last.date)} (${last.category}).`;
 }
 

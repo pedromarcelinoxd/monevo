@@ -100,7 +100,7 @@ export const CLARA_HELP_PROMPTS: ClaraHelpPrompt[] = [
     id: "complete-goal",
     label: "Concluir meta",
     prompt: "Conclui a meta Reserva",
-    detail: "Abre Metas, conclui pelo nome e comemora com você.",
+    detail: "Abre Metas e conclui pelo nome.",
   },
   {
     id: "undo",
@@ -171,5 +171,5 @@ export function buildHelpCard(): ClaraHelpCard {
 }
 
 export function helpReply() {
-  return "Claro, meu bem. Estas são as perguntas e atalhos que eu já sei tratar. Toque em um botão pra eu deixar o texto pronto no campo.";
+  return "Claro. Estas são as perguntas e atalhos que eu já sei tratar. Toque em um botão pra eu deixar o texto pronto no campo.";
 }

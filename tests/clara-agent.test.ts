@@ -385,7 +385,6 @@ test("mock detalha gasto em categoria nomeada", () => {
     currentView: "clara",
   });
   assert.equal(result.card?.type, "category-spend");
-  assert.match(result.reply, /a gente tem que comer bem/i);
   assert.ok(
     result.card?.type === "category-spend" &&
       result.card.focusCategory === "Alimentação" &&
@@ -434,7 +433,6 @@ test("mock inclui frase de efeito quando o maior gasto é Alimentação", () => 
   });
   assert.equal(result.card?.type, "biggest-expense");
   assert.equal(result.card?.transaction.category, "Alimentação");
-  assert.match(result.reply, /a gente tem que comer bem/i);
 });
 
 test("mock inclui frase de efeito quando o maior gasto é Compras", () => {
@@ -464,7 +462,6 @@ test("mock inclui frase de efeito quando o maior gasto é Compras", () => {
   });
   assert.equal(result.card?.type, "biggest-expense");
   assert.equal(result.card?.transaction.category, "Compras");
-  assert.match(result.reply, /nossas coisinhas/i);
 });
 
 test("mock responde progresso das metas", () => {

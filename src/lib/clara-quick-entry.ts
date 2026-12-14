@@ -242,7 +242,7 @@ export function quickEntryReply(entry: QuickEntry, today = localDate()) {
         : entry.date.split("-").reverse().slice(0, 2).join("/");
   const what = entry.kind === "income" ? "Entrada" : "Saída";
   const where = entry.cash ? " na Carteira" : "";
-  return `Anotado, meu bem: ${what.toLowerCase()} de ${money(entry.amount)} em “${entry.description}”, categoria ${entry.category}, ${when}${where}. Se algo ficou errado, é só dizer “desfazer”.`;
+  return `Anotado: ${what.toLowerCase()} de ${money(entry.amount)} em “${entry.description}”, categoria ${entry.category}, ${when}${where}. Se algo ficou errado, é só dizer “desfazer”.`;
 }
 
 /* ---------- Quanto posso gastar até um dia ---------- */
@@ -474,7 +474,7 @@ export function spendUntilReply(
       room.days > 1 ? ` Isso dá uns ${money(Math.round(room.free / room.days))} por dia.` : "";
     return `Até ${target.label} você pode gastar uns ${money(room.free)}${place} sem estourar o mês.${perDay} ${limitNote} ${billsNote}${monthNote}`;
   }
-  return `Pelo limite do mês, até ${target.label} o ideal é gastar ${money(0)}${place}, meu bem. ${limitNote} ${billsNote} ${accountNote}`;
+  return `Pelo limite do mês, até ${target.label} o ideal é gastar ${money(0)}${place}. ${limitNote} ${billsNote} ${accountNote}`;
 }
 
 /** "o dia 18" → "No dia 18"; "a sexta" → "Na sexta"; "amanhã" → "Amanhã". */
@@ -493,7 +493,7 @@ export function balanceOnReply(
 ) {
   const now = cashBalance(data, today);
   if (target.date <= today)
-    return `Hoje você tem ${money(now)} em conta, meu bem.`;
+    return `Hoje você tem ${money(now)} em conta.`;
   const pending = upcomingMoves(data, target.date, today);
   const incoming = pending
     .filter((t) => t.kind === "income")
@@ -507,8 +507,8 @@ export function balanceOnReply(
   const when = whenLabel(target.label);
   const head =
     projected >= 0
-      ? `${when} você deve ter uns ${money(projected)} em conta, meu bem.`
-      : `${when} a conta deve ficar negativa em ${money(-projected)}, meu bem.`;
+      ? `${when} você deve ter uns ${money(projected)} em conta.`
+      : `${when} a conta deve ficar negativa em ${money(-projected)}.`;
   const parts = [`Hoje são ${money(now)}.`];
   if (incoming > 0) parts.push(`Até lá entram ${money(incoming)}.`);
   if (outgoing > 0) {

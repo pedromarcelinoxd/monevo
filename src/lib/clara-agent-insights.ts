@@ -444,11 +444,11 @@ export function resolveGoalFromMessage(
 }
 
 export function completeGoalReply(goal: Goal) {
-  return `Que orgulho, meu bem! Vou abrir Metas e concluir “${goal.name}” pra gente comemorar juntos.`;
+  return `Vou abrir Metas e concluir “${goal.name}”.`;
 }
 
 export function completeGoalAlreadyReply(goal: Goal) {
-  return `A meta “${goal.name}” já está concluída, meu bem. Continua assim.`;
+  return `A meta “${goal.name}” já está concluída.`;
 }
 
 export function completeGoalMissingReply() {
@@ -527,33 +527,21 @@ export function biggestExpenseInsight(
   };
 }
 
-function categoryCatchphrase(category: string) {
-  if (category === "Alimentação") {
-    return "Mas é isso aí, a gente tem que comer bem.";
-  }
-  if (category === "Compras") {
-    return "O importante é a gente ter nossas coisinhas.";
-  }
-  return null;
-}
-
 export function biggestExpenseReply(card: ClaraBiggestExpenseCard) {
   const amount = money(
     card.transaction.amount,
     card.transaction.currency || "BRL",
   );
   const parts = [
-    `Achei o maior gasto de ${card.monthLabel}, meu bem:`,
+    `Achei o maior gasto de ${card.monthLabel}:`,
     `${card.transaction.description}: ${amount}.`,
     `Isso foi ${card.sharePercent}% das suas saídas do mês (${money(card.monthExpenseTotal)} no total). Olha o cartão abaixo com o detalhe.`,
   ];
-  const phrase = categoryCatchphrase(card.transaction.category);
-  if (phrase) parts.push(phrase);
   return parts.join(" ");
 }
 
 export function emptyBiggestExpenseReply(month: string) {
-  return `Nesse período (${monthLabel(month)}) ainda não vejo nenhuma saída registrada, meu bem. Quando houver lançamentos, eu te mostro o maior gasto.`;
+  return `Nesse período (${monthLabel(month)}) ainda não vejo nenhuma saída registrada. Quando houver lançamentos, eu te mostro o maior gasto.`;
 }
 
 export function balancesInsight(data: FinanceData): ClaraBalancesCard | null {
@@ -578,11 +566,11 @@ export function balancesInsight(data: FinanceData): ClaraBalancesCard | null {
 }
 
 export function balancesReply(card: ClaraBalancesCard) {
-  return `Olha os saldos com carinho, meu bem. Somando as contas em real: ${money(card.total, card.currency)}.`;
+  return `Somando as contas em real: ${money(card.total, card.currency)}.`;
 }
 
 export function emptyBalancesReply() {
-  return "Ainda não vejo nenhuma conta por aqui, meu bem. Conecte um banco em Contas e eu te ajudo.";
+  return "Ainda não vejo nenhuma conta por aqui. Conecte um banco em Contas e eu te ajudo.";
 }
 
 export function netWorthInsight(data: FinanceData): ClaraNetWorthCard {
@@ -605,7 +593,7 @@ export function netWorthInsight(data: FinanceData): ClaraNetWorthCard {
 
 export function netWorthCardReply(card: ClaraNetWorthCard) {
   if (card.empty) {
-    return "Ainda não tenho saldos nem investimentos pra somar, meu bem. Quando tiver, eu te mostro certinho.";
+    return "Ainda não tenho saldos nem investimentos pra somar. Quando tiver, eu te mostro certinho.";
   }
   const change =
     card.change === 0
@@ -665,7 +653,7 @@ export function paceInsight(
 
 export function paceReply(card: ClaraPaceCard) {
   if (card.empty) {
-    return `Ainda não tem limite definido pra ${card.monthLabel}, meu bem. Ajuste o plano na Visão geral e eu te digo quanto pode gastar por dia.`;
+    return `Ainda não tem limite definido pra ${card.monthLabel}. Ajuste o plano na Visão geral e eu te digo quanto pode gastar por dia.`;
   }
   const daily =
     card.dailyAllowance >= 0
@@ -747,7 +735,7 @@ export function pendingBillsInsight(
 
 export function pendingBillsReply(card: ClaraPendingBillsCard) {
   if (card.count === 0) {
-    return `Não vejo contas a pagar pendentes em ${card.periodLabel}, meu bem.`;
+    return `Não vejo contas a pagar pendentes em ${card.periodLabel}.`;
   }
   return `Tem ${card.count} conta(s) a pagar em ${card.periodLabel}, somando ${money(card.total)}. Olha a lista no cartão.`;
 }
@@ -781,7 +769,7 @@ export function recurringsInsight(
 
 export function recurringsReply(card: ClaraRecurringsCard) {
   if (card.total <= 0 && card.topItems.length === 0) {
-    return `Não achei recorrentes de saída em ${card.monthLabel}, meu bem.`;
+    return `Não achei recorrentes de saída em ${card.monthLabel}.`;
   }
   return [
     `Em ${card.monthLabel}, o ciclo de recorrentes soma ${money(card.total)}`,
@@ -875,22 +863,18 @@ export function categorySpendInsight(
 export function categorySpendReply(card: ClaraCategorySpendCard) {
   if (card.focusCategory) {
     if (!card.focusAmount) {
-      return `Em ${card.monthLabel} não vejo gastos em ${card.focusCategory}, meu bem.`;
+      return `Em ${card.monthLabel} não vejo gastos em ${card.focusCategory}.`;
     }
-    const base = `Em ${card.monthLabel}, ${card.focusCategory} somou ${money(card.focusAmount)}.`;
-    const phrase = categoryCatchphrase(card.focusCategory);
-    return phrase ? `${base} ${phrase}` : base;
+    return `Em ${card.monthLabel}, ${card.focusCategory} somou ${money(card.focusAmount)}.`;
   }
   if (card.categories.length === 0) {
     return `Em ${card.monthLabel} ainda não tem gastos por categoria pra eu mostrar.`;
   }
   const top = card.categories[0]!;
-  const base = [
+  return [
     `Em ${card.monthLabel}, o maior bloco foi ${top.name} (${money(top.amount)}, ${top.sharePercent}% das saídas).`,
     `Total categorizado: ${money(card.total)}.`,
   ].join(" ");
-  const phrase = categoryCatchphrase(top.name);
-  return phrase ? `${base} ${phrase}` : base;
 }
 
 export function goalsInsight(data: FinanceData): ClaraGoalsCard {
@@ -923,11 +907,11 @@ export function goalsInsight(data: FinanceData): ClaraGoalsCard {
 
 export function goalsReply(card: ClaraGoalsCard) {
   if (card.goals.length === 0) {
-    return "Ainda não tem metas cadastradas, meu bem. Crie uma em Metas e eu acompanho com você.";
+    return "Ainda não tem metas cadastradas. Crie uma em Metas e eu acompanho.";
   }
   const active = card.goals.filter((row) => !row.completed);
   if (active.length === 0) {
-    return `Todas as ${card.completedCount} meta(s) estão concluídas. Que orgulho.`;
+    return `Todas as ${card.completedCount} meta(s) estão concluídas.`;
   }
   const top = active[0]!;
   return [

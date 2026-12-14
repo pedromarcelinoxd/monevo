@@ -82,7 +82,9 @@ function pickPtVoice(voices: SpeechSynthesisVoice[]) {
   const pt = ptBr.length ? ptBr : voices.filter((v) => v.lang.toLowerCase().startsWith("pt"));
   const pool = pt.length ? pt : voices;
   return (
-    pool.find((v) => /maria|francisca|lucia|luciana|female|feminina/i.test(v.name)) ??
+    // Niko é homem: prefere vozes masculinas e evita as femininas.
+    pool.find((v) => /antonio|ant[oô]nio|daniel|paulo|felipe|ricardo|duarte|male|masculin/i.test(v.name) && !/female/i.test(v.name)) ??
+    pool.find((v) => !/maria|francisca|lucia|luciana|helena|joana|female|feminina|google/i.test(v.name)) ??
     pool[0] ??
     null
   );
