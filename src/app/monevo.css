@@ -862,3 +862,32 @@ html:not(.dark) .brand-type.monevo-wordmark {
   background: var(--muted);
   color: var(--foreground);
 }
+
+/* ---------- Campo de data ---------- */
+.date-field-trigger {
+  gap: 8px;
+  cursor: pointer;
+}
+.date-field-trigger svg {
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+.goal-deadline-panel .period-preset[data-active] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.period-picker-panel.date-field-panel {
+  width: max-content;
+  max-width: calc(100vw - 24px);
+}
+.date-field-panel .period-picker-presets {
+  min-width: 92px;
+}
+.date-field-panel .period-picker-calendar {
+  width: 252px;
+  min-width: 0;
+}
+.date-field-panel .sdk-calendar-grid .period-month {
+  justify-content: center;
+  text-align: center;
+}

@@ -251,6 +251,10 @@ async function handle(request: NextRequest, context: Context) {
             "UPDATE categories SET name=?,color=?,image_slug=? WHERE id=? AND mode=?",
           )
           .run(row.name, row.color, row.imageSlug, id, mode);
+        if (row.kind !== undefined)
+          database
+            .prepare("UPDATE categories SET kind=? WHERE id=? AND mode=?")
+            .run(row.kind, id, mode);
         if (previousName !== row.name) {
           database
             .prepare(
@@ -274,9 +278,17 @@ async function handle(request: NextRequest, context: Context) {
           .get(mode) as { n: number };
         database
           .prepare(
-            "INSERT INTO categories(id,mode,name,color,image_slug,sort_order) VALUES(?,?,?,?,?,?)",
+            "INSERT INTO categories(id,mode,name,color,image_slug,sort_order,kind) VALUES(?,?,?,?,?,?,?)",
           )
-          .run(id, mode, row.name, row.color, row.imageSlug, maxSort.n + 1);
+          .run(
+            id,
+            mode,
+            row.name,
+            row.color,
+            row.imageSlug,
+            maxSort.n + 1,
+            row.kind ?? null,
+          );
       }
     } else if (resource === "goals") {
       if (existing && body.contribution !== undefined) {

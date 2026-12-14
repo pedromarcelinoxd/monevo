@@ -1,4 +1,11 @@
 "use client";
+import { DateField } from "./date-field";
+import {
+  CATEGORY_KIND_LABELS,
+  categoryFits,
+  categoryKinds,
+  type CategoryKind,
+} from "@/lib/category-kind";
 import { Field as FormField, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/loader";
@@ -109,18 +116,29 @@ export function FinanceForm({
   const isImported = row?.source === "pluggy";
   const moneyValue = (value: unknown) =>
     typeof value === "number" ? formatMoneyInput(value) : "";
+  const kindsByCategory = categoryKinds(data);
+  const filterByKind =
+    form.resource === "transactions" || form.resource === "recurrings";
   const categorySuggestions = [
     ...new Set([
       ...data.categories.map((item) => item.name),
       ...data.transactions.map((item) => item.category).filter(Boolean),
-      String(row?.category || ""),
     ]),
   ]
-    .filter(Boolean)
+    .filter(
+      (name) =>
+        !filterByKind ||
+        categoryFits(kindsByCategory.get(name), kind, name),
+    )
+    .concat(
+      row?.category && kind === row?.kind ? [String(row.category)] : [],
+    )
+    .filter((name, index, all) => Boolean(name) && all.indexOf(name) === index)
     .sort((a, b) => a.localeCompare(b, "pt-BR"));
   const categoryField = (
     <Field title="Categoria" name="category">
       <FieldSelect
+        key={filterByKind ? kind : "all"}
         id="category"
         name="category"
         defaultValue={String(row?.category || "Sem categoria")}
@@ -363,13 +381,11 @@ export function FinanceForm({
                         />
                       </Field>
                       <Field title="Data" name="date">
-                        <Input
+                        <DateField
                           id="date"
                           name="date"
-                          type="date"
                           defaultValue={String(row?.date || localDate())}
-                          required
-                          readOnly={isImported}
+                          disabled={isImported}
                         />
                       </Field>
                     </div>
@@ -473,6 +489,23 @@ export function FinanceForm({
                         required
                         maxLength={80}
                         readOnly={row?.name === "Sem categoria"}
+                      />
+                    </Field>
+                    <Field title="Aparece em" name="kind">
+                      <FieldSelect
+                        id="kind"
+                        name="kind"
+                        defaultValue={String(
+                          row?.kind ||
+                            kindsByCategory.get(String(row?.name || "")) ||
+                            "expense",
+                        )}
+                        options={(
+                          Object.keys(CATEGORY_KIND_LABELS) as CategoryKind[]
+                        ).map((value) => ({
+                          value,
+                          label: CATEGORY_KIND_LABELS[value],
+                        }))}
                       />
                     </Field>
                     <Field title="Cor" name="color">

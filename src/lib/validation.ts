@@ -41,6 +41,7 @@ export const categorySchema = z.object({
     .nullable()
     .default(null)
     .transform((value) => (value ? value : null)),
+  kind: z.enum(["expense", "income", "both"]).nullable().optional(),
 });
 export const categoryRuleSchema = z.object({
   categoryId: z.string().min(1),

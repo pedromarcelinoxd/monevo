@@ -50,6 +50,8 @@ export type Category = {
   imageSlug: string | null;
   sortOrder: number;
   taxonomyKey?: string | null;
+  /** Saídas, entradas ou ambas. Nulo: o app deduz pelo nome e pelo uso. */
+  kind?: "expense" | "income" | "both" | null;
 };
 export type CategoryRule = {
   id: string;

@@ -74,7 +74,7 @@ export function listPlanMonths(
   return plans;
 }
 
-const SCHEMA_VERSION = 45;
+const SCHEMA_VERSION = 46;
 const globalDb = globalThis as unknown as {
   financeDb?: Database.Database;
   financeDbSchemaVersion?: number;
@@ -1377,6 +1377,18 @@ export function db() {
         .prepare("INSERT INTO schema_migrations(version) VALUES(45)")
         .run();
     })();
+  if (
+    !database.prepare("SELECT 1 FROM schema_migrations WHERE version=46").get()
+  )
+    // Tipo da categoria (saídas, entradas ou ambas). Nulo: deduzido pelo app.
+    database.transaction(() => {
+      database.exec(
+        "ALTER TABLE categories ADD COLUMN kind TEXT CHECK(kind IN ('expense','income','both'))",
+      );
+      database
+        .prepare("INSERT INTO schema_migrations(version) VALUES(46)")
+        .run();
+    })();
   globalDb.financeDb = database;
   globalDb.financeDbSchemaVersion = SCHEMA_VERSION;
   return database;
@@ -2174,7 +2186,7 @@ export function getData(mode: Mode): FinanceData {
   return {
     mode,
     categories: query<Category>(
-      `SELECT id,name,color,image_slug AS imageSlug,sort_order AS sortOrder,taxonomy_key AS taxonomyKey
+      `SELECT id,name,color,image_slug AS imageSlug,sort_order AS sortOrder,taxonomy_key AS taxonomyKey,kind
        FROM categories WHERE mode=? ORDER BY sort_order, name`,
     ),
     categoryRules: listCategoryRules(database, mode),
