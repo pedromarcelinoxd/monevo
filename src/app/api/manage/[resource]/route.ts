@@ -142,6 +142,13 @@ async function handle(request: NextRequest, context: Context) {
             "Mova os registros desta categoria antes de excluí-la.",
           );
       }
+      // Transferência entre contas: os dois lados saem juntos.
+      if (resource === "transactions" && existing?.transfer_group) {
+        database
+          .prepare("DELETE FROM transactions WHERE transfer_group=? AND mode=?")
+          .run(existing.transfer_group, mode);
+        return NextResponse.json({ ok: true });
+      }
       if (resource === "recurrings" && existing?.source === "detected") {
         database
           .prepare(
@@ -180,7 +187,7 @@ async function handle(request: NextRequest, context: Context) {
             "UPDATE transactions SET category=?,kind=?,user_categorized=1 WHERE id=? AND mode=?",
           )
           .run(row.category, row.kind, id, mode);
-      else if (existing)
+      else if (existing) {
         database
           .prepare(
             "UPDATE transactions SET description=?,amount=?,kind=?,date=?,status=?,category=?,account_id=? WHERE id=? AND mode=?",
@@ -197,7 +204,21 @@ async function handle(request: NextRequest, context: Context) {
             id,
             mode,
           );
-      else
+        // O outro lado de uma transferência entre contas acompanha valor, data e situação.
+        if (existing.transfer_group)
+          database
+            .prepare(
+              "UPDATE transactions SET amount=?,date=?,status=? WHERE transfer_group=? AND mode=? AND id<>?",
+            )
+            .run(
+              row.amount,
+              row.date,
+              row.status,
+              existing.transfer_group,
+              mode,
+              id,
+            );
+      } else
         database
           .prepare(
             "INSERT INTO transactions(id,mode,description,amount,kind,date,status,category,account_id) VALUES(?,?,?,?,?,?,?,?,?)",

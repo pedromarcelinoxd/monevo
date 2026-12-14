@@ -14,6 +14,10 @@ export type Transaction = {
   currency: string;
   installmentNumber: number | null;
   installmentTotal: number | null;
+  /** Só em transferências entre contas: entrada ou saída desta conta. */
+  flow?: "in" | "out" | null;
+  /** Liga os dois lados de uma transferência entre contas. */
+  transferGroup?: string | null;
 };
 export type RecurringKind = "income" | "expense";
 export type RecurringType = "fixed" | "installment";
@@ -68,6 +72,9 @@ export type Account = {
   color: string;
   currency: string;
   itemId: string | null;
+  /** Conta criada à mão (ex.: carteira com dinheiro em espécie). */
+  manual?: boolean;
+  openingBalance?: number;
 };
 export type Investment = {
   id: string;

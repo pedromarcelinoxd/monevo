@@ -367,15 +367,17 @@ export function FinanceForm({
                           defaultValue={String(row?.accountId || "")}
                           disabled={isImported}
                           options={[
-                            { value: "", label: "Registro manual" },
+                            { value: "", label: "Conta principal" },
                             ...data.accounts
                               .filter((a) => a.currency === "BRL")
                               .map((account) => ({
                                 value: account.id,
-                                label: formatAccountLabel(
-                                  account,
-                                  data.connections,
-                                ),
+                                label: account.manual
+                                  ? account.name
+                                  : formatAccountLabel(
+                                      account,
+                                      data.connections,
+                                    ),
                               })),
                           ]}
                         />

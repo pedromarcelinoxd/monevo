@@ -856,3 +856,9 @@ html:not(.dark) .brand-type.monevo-wordmark {
   color: var(--background);
   font-weight: 600;
 }
+
+/* ---------- Contas manuais ---------- */
+.monevo-piggy-icon.monevo-account-icon {
+  background: var(--muted);
+  color: var(--foreground);
+}

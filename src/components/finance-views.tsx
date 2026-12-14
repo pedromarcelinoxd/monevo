@@ -3910,9 +3910,9 @@ export function AccountsView({
             />
           }
         >
-          {data.accounts.length ? (
+          {data.accounts.some((account) => !account.manual) ? (
             <div className="bank-account-list">
-              {data.accounts.map((account) => {
+              {data.accounts.filter((account) => !account.manual).map((account) => {
                 const institution = displayInstitution(
                   account,
                   data.connections,
@@ -3950,7 +3950,7 @@ export function AccountsView({
               })}
             </div>
           ) : (
-            <Empty title="Nenhuma conta" />
+            <Empty title="Nenhuma conta do banco conectada" />
           )}
         </FinanceSurface>
         <FinanceSurface
