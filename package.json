@@ -65,7 +65,7 @@
     "typescript": "^5"
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=22.13.0 <25"
   },
   "overrides": {
     "@typescript-eslint/typescript-estree": {
