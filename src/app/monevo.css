@@ -909,39 +909,92 @@ html:not(.dark) .brand-type.monevo-wordmark {
   border-radius: 999px;
 }
 
-/* ---------- Celular: barra de abas ---------- */
+/* ---------- Celular: barra de abas (estilo app) ---------- */
 @media (max-width: 700px) {
   .mobile-navigation:not([hidden]) {
-    left: 12px;
+    left: 0;
+    right: 0;
+    bottom: 0;
     transform: none;
-    max-width: calc(100% - 88px);
-    gap: 2px;
-    border-radius: 18px;
+    max-width: none;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: center;
+    gap: 0;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    box-shadow: none;
   }
-  .mobile-navigation .mobile-navigation-tab,
-  .mobile-navigation .mobile-navigation-menu {
-    width: 42px;
-    height: 42px;
+  .mobile-navigation .mobile-navigation-tab {
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    height: 52px;
     padding: 0;
-    border-radius: 13px;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0;
+    -webkit-tap-highlight-color: transparent;
   }
-  .mobile-navigation .mobile-navigation-tab[aria-current="page"] {
-    background: var(--muted);
+  .mobile-navigation .mobile-navigation-tab > span:last-child {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mobile-navigation .mobile-navigation-tab:hover {
+    background: transparent;
     color: var(--foreground);
   }
+  .mobile-navigation .mobile-navigation-tab[aria-current="page"],
+  .mobile-navigation .mobile-navigation-menu[data-open="true"] {
+    background: transparent;
+    color: var(--foreground);
+  }
+  .mobile-navigation .mobile-navigation-tab[aria-current="page"] svg {
+    stroke-width: 2;
+  }
+  .mobile-navigation .mobile-navigation-tab .mobile-menu-glyph {
+    width: 20px;
+    height: 21px;
+  }
+  .mobile-navigation .mobile-navigation-tab .mobile-menu-glyph > span {
+    width: 20px;
+    top: 10px;
+  }
   .mobile-navigation .mobile-navigation-add {
-    width: 46px;
-    height: 42px;
+    justify-self: center;
+    width: 48px;
+    height: 48px;
     padding: 0;
-    margin: 0 2px;
-    border-radius: 13px;
+    border-radius: 16px;
     background: var(--primary);
     color: var(--primary-foreground);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--foreground) 18%, transparent);
   }
-  .mobile-navigation .mobile-navigation-add:hover {
+  .mobile-navigation .mobile-navigation-add:hover,
+  .mobile-navigation .mobile-navigation-add:active {
     background: var(--primary);
     color: var(--primary-foreground);
     opacity: 0.9;
+  }
+  /* A Clara fica na barra de abas; a bolha flutuante só aparece com a conversa minimizada. */
+  .clara-agent-launcher[aria-label="Abrir novo chat do agente"] {
+    display: none !important;
+  }
+  .clara-agent-launcher {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .main-content {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -1149,5 +1202,70 @@ html:not(.dark) .brand-type.monevo-wordmark {
   .monevo-row:has(> :nth-child(5):last-child) > button:nth-child(5) {
     padding-inline: 10px;
     gap: 4px;
+  }
+}
+
+/* ---------- Instalar app ---------- */
+.install-app-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 12px 10px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.install-app-button:hover {
+  background: var(--accent);
+}
+
+/* ---------- App instalado (sem barra do navegador) ---------- */
+@media (display-mode: standalone) and (max-width: 700px) {
+  .main-content {
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* ---------- Celular: listas compactas e resumos em linha ---------- */
+@media (max-width: 700px) {
+  .transactions-responsive .transactions-table td[data-label] {
+    display: none !important;
+  }
+  .summary-grid:has(> :nth-child(3):last-child) > .tuff-stat:not(.tuff-stat-with-chart) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .summary-grid:has(> :nth-child(3):last-child) > .tuff-stat:not(.tuff-stat-with-chart) > [data-slot="surface-header"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 4px 10px 12px;
+  }
+  .summary-grid:has(> :nth-child(3):last-child) > .tuff-stat:not(.tuff-stat-with-chart) > .tuff-finance-body {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+  }
+  .summary-grid:has(> :nth-child(3):last-child) > .tuff-stat:not(.tuff-stat-with-chart) .tuff-stat-value {
+    font-size: 16px;
+  }
+}
+@media (max-width: 700px) {
+  .monevo-toolbar .type-switch {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .monevo-toolbar .type-switch::-webkit-scrollbar {
+    display: none;
+  }
+  .monevo-toolbar > * {
+    min-width: 0;
+    max-width: 100%;
   }
 }

@@ -185,6 +185,15 @@ function RecurringTable({
                     />
                     <span className="transaction-name-text">
                       <strong>{row.description}</strong>
+                      <small className="transaction-mobile-meta">
+                        {formatLabel(row)} · {dateLabel(row.date)}
+                        {paid ? null : (
+                          <span className="transaction-mobile-pending">
+                            {" "}
+                            · A pagar
+                          </span>
+                        )}
+                      </small>
                     </span>
                   </button>
                 </td>

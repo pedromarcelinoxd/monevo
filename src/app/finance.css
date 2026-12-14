@@ -3676,7 +3676,7 @@ body:has(.values-hidden) .amount {
     padding: 0;
     gap: 0;
   }
-  .add-button svg:last-child {
+  .add-button svg:last-child:not(:first-child) {
     display: none;
   }
   .add-button svg:first-child {

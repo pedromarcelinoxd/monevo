@@ -1,4 +1,5 @@
 "use client";
+import { InstallAppButton } from "./install-app-button";
 import {
   useCallback,
   useEffect,
@@ -25,7 +26,6 @@ import {
   ChatCircle,
   Eye,
   EyeSlash,
-  MagnifyingGlass,
   Moon,
   Plant,
   Plus,
@@ -759,6 +759,7 @@ export function FinanceApp() {
                 );
               })}
             </ScrollFade>
+            <InstallAppButton />
             <div className="sidebar-bottom">
               <MotionSegmentedControl
                 className="theme-switch"
@@ -1000,26 +1001,30 @@ export function FinanceApp() {
             aria-label="Navegação rápida"
             hidden={commandOpen || !!form}
           >
-            {(
-              [
-                ["today", "Início", House],
-                ["transactions", "Lançamentos", ArrowsLeftRight],
-              ] as const
-            ).map(([id, label, Icon]) => (
-              <button
-                key={id}
-                type="button"
-                className="mobile-navigation-tab"
-                aria-label={label}
-                aria-current={view === id && !sidebar ? "page" : undefined}
-                onClick={() => {
-                  setSidebar(false);
-                  navigate(id);
-                }}
-              >
-                <Icon size={19} />
-              </button>
-            ))}
+            <button
+              type="button"
+              className="mobile-navigation-tab"
+              aria-current={view === "today" && !sidebar ? "page" : undefined}
+              onClick={() => {
+                setSidebar(false);
+                navigate("today");
+              }}
+            >
+              <House size={21} />
+              <span>Início</span>
+            </button>
+            <button
+              type="button"
+              className="mobile-navigation-tab"
+              aria-current={view === "transactions" && !sidebar ? "page" : undefined}
+              onClick={() => {
+                setSidebar(false);
+                navigate("transactions");
+              }}
+            >
+              <ArrowsLeftRight size={21} />
+              <span>Extrato</span>
+            </button>
             <button
               type="button"
               className="mobile-navigation-add"
@@ -1029,34 +1034,35 @@ export function FinanceApp() {
                 setForm({ resource: "transactions", kind: "expense" });
               }}
             >
-              <Plus size={20} />
+              <Plus size={22} />
             </button>
             <button
               type="button"
               className="mobile-navigation-tab"
-              aria-label="Contas a pagar"
               aria-current={view === "bills" && !sidebar ? "page" : undefined}
               onClick={() => {
                 setSidebar(false);
                 navigate("bills");
               }}
             >
-              <Receipt size={19} />
+              <Receipt size={21} />
+              <span>Contas</span>
             </button>
             <button
               type="button"
               className="mobile-navigation-tab"
-              aria-label="Buscar"
+              aria-current={view === "clara" && !sidebar ? "page" : undefined}
               onClick={() => {
                 setSidebar(false);
-                setCommandOpen(true);
+                navigate("clara");
               }}
             >
-              <MagnifyingGlass size={19} />
+              <ChatCircle size={21} />
+              <span>Clara</span>
             </button>
             <button
               type="button"
-              className="mobile-navigation-menu"
+              className="mobile-navigation-tab mobile-navigation-menu"
               aria-label={sidebar ? "Fechar menu" : "Abrir menu"}
               aria-controls="main-navigation"
               aria-expanded={sidebar}
@@ -1068,6 +1074,7 @@ export function FinanceApp() {
                 <span />
                 <span />
               </span>
+              <span>Mais</span>
             </button>
           </nav>
           {form && data && (
