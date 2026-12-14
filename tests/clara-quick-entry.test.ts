@@ -4,7 +4,9 @@ import {
   parseAmount,
   parseQuickEntry,
   parseSpendUntil,
+  spendUntilReply,
 } from "../src/lib/clara-quick-entry";
+import { planClaraReply } from "../src/lib/clara-mock-agent";
 import type { FinanceData } from "../src/lib/types";
 
 const category = (id: string, name: string) => ({
@@ -111,4 +113,24 @@ test("quanto posso gastar no sábado no shopping", () => {
   assert.equal(parseSpendUntil("quanto posso gastar até amanhã?", TODAY)?.date, "2026-12-15");
   assert.equal(parseSpendUntil("posso gastar quanto até dia 20?", TODAY)?.date, "2026-12-20");
   assert.equal(parseSpendUntil("posso gastar quanto hoje?", TODAY), null);
+});
+
+test("resposta de quanto cabe sempre traz valores", () => {
+  const target = parseSpendUntil("até quantos posso gastar sabado?");
+  assert.ok(target);
+  const reply = spendUntilReply(data, target);
+  assert.match(reply, /R\$/);
+  assert.match(reply, /Em conta você tem/);
+  assert.doesNotMatch(reply, /—/);
+});
+
+test("\"qual valor?\" repete a pergunta anterior com números", () => {
+  const result = planClaraReply({
+    message: "qual valor?",
+    data,
+    currentView: "clara",
+    history: ["qual valor posso gastar no shopping sabado?"],
+  });
+  assert.match(result.reply, /^Até o sábado/);
+  assert.match(result.reply, /R\$/);
 });

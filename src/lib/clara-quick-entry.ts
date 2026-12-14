@@ -2,6 +2,7 @@ import { categorizeTransaction, normalizeText } from "@/lib/categorize";
 import { categoryFits, categoryKinds } from "@/lib/category-kind";
 import { paceInsight } from "@/lib/clara-agent-insights";
 import { localDate, money } from "@/lib/format";
+import { cashBalance } from "@/lib/monevo";
 import type { FinanceData } from "@/lib/types";
 
 /**
@@ -299,8 +300,6 @@ export function spendUntilReply(
   const pace = paceInsight(data, today.slice(0, 7));
   const days = Math.max(1, dayDiff(today, target.date) + 1);
   const sameMonth = target.date.slice(0, 7) === today.slice(0, 7);
-  if (pace.empty)
-    return "Ainda não tem um limite do mês definido, meu bem. Ajuste o plano na Visão geral e eu te digo quanto cabe até lá.";
   const creditIds = new Set(
     data.accounts.filter((a) => a.type === "CREDIT").map((a) => a.id),
   );
@@ -314,20 +313,39 @@ export function spendUntilReply(
         (!t.accountId || !creditIds.has(t.accountId)),
     )
     .reduce((sum, t) => sum + t.amount, 0);
+  const inAccount = cashBalance(data, today);
+  const afterBills = inAccount - bills;
+  const place = target.place ? ` no ${target.place}` : "";
+  const billsNote =
+    bills > 0
+      ? `Até lá vencem ${money(bills)} de contas.`
+      : "Não tem conta vencendo até lá.";
+  const accountNote =
+    afterBills > 0
+      ? `Em conta você tem ${money(inAccount)}; tirando as contas, sobram ${money(afterBills)}. Esse é o máximo sem ficar no vermelho.`
+      : `Em conta você tem ${money(inAccount)}, que não cobre as contas até lá: faltam ${money(-afterBills)}.`;
+
+  if (pace.empty)
+    return `Até ${target.label}: ${billsNote} ${accountNote} Defina o limite do mês na Visão geral pra eu te dizer quanto dá pra gastar sem apertar.`;
+
   const budgetDays = sameMonth ? days : Math.max(1, pace.daysLeft);
-  const free = Math.max(
+  const byLimit = Math.max(
     0,
     Math.min(pace.remaining, pace.dailyAllowance * budgetDays) - bills,
   );
-  const place = target.place ? ` no ${target.place}` : "";
-  const billsNote =
-    bills > 0 ? ` Já descontei ${money(bills)} de contas que vencem até lá.` : "";
-  if (pace.remaining <= 0 || free <= 0)
-    return `Até ${target.label} o ideal é segurar, meu bem: o limite do mês já está no fim.${billsNote} Se for${place}, vai só no essencial.`;
-  const perDay =
-    days > 1 ? ` Isso dá uns ${money(Math.round(free / days))} por dia.` : "";
+  const free = Math.min(byLimit, Math.max(0, afterBills));
+  const limitNote =
+    pace.remaining > 0
+      ? `Do limite de ${pace.monthLabel} ainda restam ${money(pace.remaining)}.`
+      : `O limite de ${pace.monthLabel} já passou ${money(-pace.remaining)}.`;
   const monthNote = sameMonth
     ? ""
     : " Contei só o que sobra deste mês, porque o limite do próximo ainda não começou.";
-  return `Até ${target.label} você pode gastar uns ${money(free)}${place} sem estourar o mês.${perDay}${billsNote}${monthNote}`;
+
+  if (free > 0) {
+    const perDay =
+      days > 1 ? ` Isso dá uns ${money(Math.round(free / days))} por dia.` : "";
+    return `Até ${target.label} você pode gastar uns ${money(free)}${place} sem estourar o mês.${perDay} ${limitNote} ${billsNote}${monthNote}`;
+  }
+  return `Pelo limite do mês, até ${target.label} o ideal é gastar ${money(0)}${place}, meu bem. ${limitNote} ${billsNote} ${accountNote}`;
 }

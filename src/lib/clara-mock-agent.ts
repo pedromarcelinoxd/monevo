@@ -389,7 +389,13 @@ export type ClaraMockInput = {
   data: FinanceData;
   currentView: ClaraView;
   lastUndo?: ClaraUndoEntry | null;
+  /** Mensagens anteriores da pessoa, da mais antiga para a mais nova. */
+  history?: string[];
 };
+
+/** "qual valor?", "quanto?", "e aí, quanto dá?": pede o número da pergunta anterior. */
+const VAGUE_FOLLOW_UP =
+  /^(?:e\s+)?(?:a[ií],?\s+)?(?:mas\s+)?(?:qual|quanto|quantos)(?:\s+(?:o|é|e|eh|seria|fica|dá|da))?(?:\s+(?:o\s+)?(?:valor|numero|número|total))?(?:\s+(?:então|entao|exato|certinho))?\s*\??$/i;
 
 export function wantsUndo(message: string) {
   return (
@@ -471,7 +477,18 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
     };
   }
 
-  const spendUntil = parseSpendUntil(text);
+  const followUp = VAGUE_FOLLOW_UP.test(text)
+    ? [...(input.history ?? [])].reverse().find((previous) => parseSpendUntil(previous))
+    : undefined;
+  if (VAGUE_FOLLOW_UP.test(text) && !followUp) {
+    const card = paceInsight(input.data, resolveMonthFromMessage(text));
+    return {
+      reply: paceReply(card),
+      card: card.empty ? undefined : card,
+      suggestions: [SUGGEST_SUMMARY, SUGGEST_PENDING],
+    };
+  }
+  const spendUntil = parseSpendUntil(followUp ?? text);
   if (spendUntil) {
     return {
       reply: spendUntilReply(input.data, spendUntil),

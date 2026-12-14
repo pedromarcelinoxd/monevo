@@ -127,6 +127,10 @@ export function useClaraAgentChat({
           data,
           currentView,
           lastUndo: store.lastUndo,
+          history: store.messages
+            .filter((row) => row.role === "user")
+            .map((row) => row.text)
+            .slice(-6),
         });
         const assistantMessage: ClaraChatMessage = {
           id: nextId(),
@@ -307,6 +311,7 @@ export function useClaraAgentChat({
       onNavigate,
       runUiSteps,
       store.lastUndo,
+      store.messages,
       store.pending,
     ],
   );
