@@ -27,6 +27,8 @@ export function isLocalNetworkHost(hostname: string): boolean {
 /** Preview público (Vercel): libera hosts remotos só com opt-in explícito. */
 export function isAllowedRequestHost(hostname: string): boolean {
   if (process.env.ALLOW_PUBLIC_PREVIEW === "true") return true;
+  // Com senha (MONEVO_PASSWORD), o proxy já barra quem não entrou.
+  if (process.env.MONEVO_PASSWORD) return true;
   return isLocalNetworkHost(hostname);
 }
 

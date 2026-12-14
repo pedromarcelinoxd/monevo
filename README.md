@@ -9,6 +9,17 @@ O Monevo 3 junta duas coisas:
 
 Na primeira abertura, o Monevo procura o arquivo do Monevo 2 em `Documentos\Monevo\dados.json` e importa os dados sozinho. Também dá para importar um backup do Monevo 2 em Relatórios › Seus dados.
 
+### Usar na Vercel
+
+O Monevo também roda na Vercel, com os dados guardados num Vercel Blob privado e senha de acesso:
+
+1. No painel do projeto na Vercel, em **Storage**, crie um **Blob** com acesso **Private** e ligue ao projeto. A Vercel cria a variável `BLOB_READ_WRITE_TOKEN` sozinha.
+2. Em **Settings › Environment Variables**, crie `MONEVO_PASSWORD` com a senha que você vai usar para entrar.
+3. Confira em **Settings › Build and Deployment** que o Framework Preset é **Next.js**, e publique de novo.
+4. Para levar os dados do PC: no app do PC, em Relatórios › Seus dados, baixe o backup; no app da Vercel, restaure esse arquivo.
+
+O banco inteiro é baixado do Blob quando muda e enviado de volta a cada alteração. Se dois aparelhos salvarem ao mesmo tempo, o segundo recebe um aviso para recarregar, e nada é sobrescrito.
+
 O texto abaixo é o README original do Clara Finance, mantido como referência da base.
 
 ---

@@ -295,9 +295,14 @@ test("requisições de outro site e payloads inválidos são recusados", async (
     (await POST(req("POST", "transactions", null), ctx("transactions"))).status,
     400,
   );
-  const response = GET(new NextRequest("http://localhost/api/data?mode=other"));
+  const response = await GET(
+    new NextRequest("http://localhost/api/data?mode=other"),
+  );
   assert.equal(response.status, 400);
-  assert.equal(GET(new NextRequest("http://example.com/api/data")).status, 403);
+  assert.equal(
+    (await GET(new NextRequest("http://example.com/api/data"))).status,
+    403,
+  );
 });
 test("resumo separa transferências, moedas e categorias", () => {
   const data = getData("personal");

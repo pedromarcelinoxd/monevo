@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cloudRoute } from "@/lib/cloud-store";
 import { db } from "@/lib/db";
 import { apiError, AppError, guardWrite, modeOf } from "@/lib/http";
 import { manageItem } from "@/lib/items";
@@ -19,6 +20,6 @@ async function handle(request: NextRequest) {
     return apiError(error);
   }
 }
-export const POST = handle;
-export const PATCH = handle;
-export const DELETE = handle;
+export const POST = cloudRoute(handle, apiError);
+export const PATCH = cloudRoute(handle, apiError);
+export const DELETE = cloudRoute(handle, apiError);
