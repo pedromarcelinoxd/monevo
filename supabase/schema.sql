@@ -1,5 +1,5 @@
   -- =====================================================================
-  -- Caderno de Contas – esquema do banco (Supabase / PostgreSQL)
+  -- Monevo – esquema do banco (Supabase / PostgreSQL)
   -- Cole no SQL Editor do Supabase e execute. Pode rodar de novo sem problemas.
   -- Modelo: uma tabela "records" (um registro = uma linha JSONB) isolada por usuário via RLS.
   --   kind: transactions (receitas e despesas), goals, investments, debts, recurring,

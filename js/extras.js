@@ -50,7 +50,7 @@ function renderInsights(list, ym) {
 /* ---------- 2. BACKUP (os dados ficam só neste navegador: exporte de vez em quando) ---------- */
 function exportBackup() {
   const blob = new Blob([JSON.stringify({ app: 'caderno-de-contas', version: 1, exportedAt: new Date().toISOString(), state }, null, 2)], { type: 'application/json' });
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `caderno-backup-${today()}.json` });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `monevo-backup-${today()}.json` });
   a.click(); URL.revokeObjectURL(a.href); toast('Backup exportado');
 }
 async function importBackup(file) {

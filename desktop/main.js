@@ -10,11 +10,11 @@ const { app, BrowserWindow, ipcMain, shell, Menu, nativeTheme, dialog } = requir
 const fs = require('fs');
 const path = require('path');
 
-// CADERNO_DIR permite apontar outra pasta (usado nos testes)
-const DIR = process.env.CADERNO_DIR || path.join(app.getPath('documents'), 'Monevo');
+// MONEVO_DIR permite apontar outra pasta (usado nos testes)
+const DIR = process.env.MONEVO_DIR || path.join(app.getPath('documents'), 'Monevo');
 // O app se chamava "Caderno de Contas": se a pasta antiga existir e a nova não, ela é renomeada
 const OLD_DIR = path.join(app.getPath('documents'), 'Caderno de Contas');
-if (!process.env.CADERNO_DIR && !fs.existsSync(DIR) && fs.existsSync(path.join(OLD_DIR, 'dados.json'))) {
+if (!process.env.MONEVO_DIR && !fs.existsSync(DIR) && fs.existsSync(path.join(OLD_DIR, 'dados.json'))) {
   try { fs.renameSync(OLD_DIR, DIR); } catch { try { fs.cpSync(OLD_DIR, DIR, { recursive: true }); } catch (err) { console.error('Falha ao mover a pasta antiga', err); } }
 }
 const FILE = path.join(DIR, 'dados.json');
