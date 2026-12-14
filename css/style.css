@@ -459,3 +459,8 @@ th.num .th-sort { flex-direction: row-reverse; justify-content: flex-start; }
 #view-investments > h3.sec { display: flex; align-items: center; gap: 10px; }
 .pg-log-form .scroll { max-height: 55vh; overflow-y: auto; }
 .pg-log td.empty { color: var(--mute); text-align: center; padding: 18px; }
+
+.pg-linked { display: inline-flex; align-items: center; gap: 4px; color: var(--mute); }
+.pg-linked .ic, .pg-linked svg, .pg-link .ic, .pg-link svg { width: 13px; height: 13px; }
+.pg-link { all: unset; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--primary); cursor: pointer; border-radius: 4px; }
+.pg-link:hover { text-decoration: underline; } .pg-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
