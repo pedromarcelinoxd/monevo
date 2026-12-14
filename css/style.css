@@ -443,3 +443,19 @@ th.num .th-sort { flex-direction: row-reverse; justify-content: flex-start; }
 .th-sort:hover .sort-ic { opacity: .45; }
 .sort-ic.asc, .sort-ic.desc { opacity: 1; }
 .sort-ic.asc { transform: rotate(180deg); }
+
+/* Cofrinhos */
+.piggy { display: flex; flex-direction: column; gap: 6px; }
+.pg-h { display: flex; align-items: center; gap: 10px; }
+.pg-h > div { display: grid; min-width: 0; }
+.pg-ic { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 9px; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.pg-ic .ic, .pg-ic svg { width: 18px; height: 18px; }
+.pg-sub { font-size: 12px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-meta { display: flex; justify-content: space-between; gap: 8px; }
+.pg-meta .pos { color: var(--pos); font-weight: 600; } .pg-meta .neg { color: var(--neg); font-weight: 600; }
+.pg-last { color: var(--mute); }
+.piggy .card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.mini[disabled] { opacity: .45; cursor: not-allowed; }
+#view-investments > h3.sec { display: flex; align-items: center; gap: 10px; }
+.pg-log-form .scroll { max-height: 55vh; overflow-y: auto; }
+.pg-log td.empty { color: var(--mute); text-align: center; padding: 18px; }

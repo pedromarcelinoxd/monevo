@@ -15,7 +15,7 @@ const KINDS = ['Renda', 'Gasto fixo', 'Gasto variável'];
 
 /** Lê os dados salvos; se não houver (ou estiverem corrompidos), começa vazio. */
 function load() {
-  const base = { transactions: [], budgets: {}, goals: [], investments: [] };
+  const base = { transactions: [], budgets: {}, goals: [], investments: [], piggies: [] };
   try { return Object.assign(base, JSON.parse(localStorage.getItem(KEY))); } catch { return base; }
 }
 let state = load();
@@ -503,13 +503,16 @@ function addAporte(id) {
 /* ---------- 8. INVESTIMENTOS ---------- */
 function renderInvestments() {
   const inv = state.investments, tot = inv.reduce((a, i) => a + i.invested, 0), cur = inv.reduce((a, i) => a + i.current, 0), gain = cur - tot;
-  $('#inv-cards').innerHTML = card('Total aplicado', brl(tot)) + card('Valor atual', brl(cur)) +
-    card('Rentabilidade', `${gain >= 0 ? '+' : ''}${brl(gain)} <small>${pct(gain, tot).toFixed(1)}%</small>`, gain >= 0 ? 'pos' : 'neg');
+  const pg = typeof piggyTotal === 'function' ? piggyTotal() : 0, pgY = typeof piggyYield === 'function' ? piggyYield() : 0, nPg = (state.piggies || []).length;
+  $('#inv-cards').innerHTML = card('Patrimônio guardado', brl(cur + pg), 'pri', `<small>Cofrinhos ${brl(pg)} · Aplicações ${brl(cur)}</small>`) +
+    card('Em cofrinhos', brl(pg), '', `<small>${nPg ? plural(nPg, 'cofrinho', 'cofrinhos') + (pgY ? ` · rendeu ${pgY >= 0 ? '+' : '−'}${brl(Math.abs(pgY))}` : '') : 'Nenhum cofrinho'}</small>`) +
+    card('Rentabilidade das aplicações', `${gain >= 0 ? '+' : ''}${brl(gain)} <small>${pct(gain, tot).toFixed(1)}%</small>`, gain >= 0 ? 'pos' : 'neg', `<small>Aplicado ${brl(tot)}</small>`);
+  if (typeof renderPiggies === 'function') renderPiggies();
   $('#inv-table').innerHTML = `<tr><th>Nome</th><th class="num">Aplicado</th><th class="num">Atual</th><th class="num">Retorno</th><th><span class="sr">Ações</span></th></tr>` +
     (inv.map((i) => { const g = i.current - i.invested; return `<tr><td class="desc"><strong>${esc(i.name)}</strong><br><small>${i.type}</small></td><td class="num">${brl(i.invested)}</td><td class="num">${brl(i.current)}</td>
       <td class="num ${g >= 0 ? 'pos' : 'neg'}">${g >= 0 ? '+' : ''}${pct(g, i.invested).toFixed(1)}%</td>
       ${acts(ib('edit', 'Editar', `data-act="edit-inv" data-id="${i.id}"`), ib('trash', 'Excluir', `data-act="del-inv" data-id="${i.id}"`, 'del'))}</tr>`; }).join('') || empty(5, '<strong>Nenhum investimento</strong>Registre o valor aplicado e o valor atual para acompanhar a rentabilidade.'));
-  draw('ch-inv', { type: 'doughnut', data: { labels: TIPOS_INV, datasets: [{ data: TIPOS_INV.map((t) => inv.filter((i) => i.type === t).reduce((a, i) => a + i.current, 0)), backgroundColor: COLORS }] },
+  draw('ch-inv', { type: 'doughnut', data: { labels: [...TIPOS_INV, 'Cofrinhos'], datasets: [{ data: [...TIPOS_INV.map((t) => inv.filter((i) => i.type === t).reduce((a, i) => a + i.current, 0)), Math.max(pg, 0)], backgroundColor: COLORS }] },
     options: { plugins: { tooltip: { callbacks: { label: (c) => `${c.label}: ${brl(c.parsed)}` } } } } });
 }
 function editInvestment(id) {
@@ -558,7 +561,7 @@ const SUBTITLES = {
   dashboard: 'Saldo, previsão de caixa e como o mês está indo', transactions: 'Receitas e despesas do mês selecionado',
   payments: 'O que falta pagar e o que ainda vai entrar', recurring: 'Compras parceladas, assinaturas e contas fixas',
   debts: 'Saldo devedor, juros e plano de quitação', budget: 'Limite de gasto por categoria', goals: 'Quanto guardar e até quando',
-  investments: 'Quanto você aplicou e quanto rendeu', reports: 'Resultado por período e por categoria',
+  investments: 'Cofrinhos e aplicações: quanto guardou e quanto rendeu', reports: 'Resultado por período e por categoria',
   calendar: 'Compromissos, tarefas e contas no mesmo calendário', tasks: 'O que fazer, com prazo e prioridade',
   projects: 'Projetos agrupados por área da vida', notes: 'Ideias e anotações, com etiquetas',
 };
@@ -592,7 +595,9 @@ function seed() {
   }
   state = { debts: state.debts, debtPlan: state.debtPlan, tasks: state.tasks, events: state.events, notes: state.notes, projects: state.projects, areas: state.areas, transactions: tx, budgets: { Moradia: 1600, Alimentação: 900, Transporte: 350, Lazer: 300, Compras: 300, Saúde: 450, Contas: 200 },
     goals: [{ id: uid(), name: 'Reserva de emergência', target: 20000, saved: 6500, deadline: `${+ym.slice(0, 4) + 1}-12-31` }],
-    investments: [{ id: uid(), name: 'Tesouro Selic', type: 'Renda fixa', invested: 6000, current: 6420, date: `${ym}-01` }, { id: uid(), name: 'ETF de índice', type: 'Ações', invested: 3000, current: 3310, date: `${ym}-01` }] };
+    investments: [{ id: uid(), name: 'Tesouro Selic', type: 'Renda fixa', invested: 6000, current: 6420, date: `${ym}-01` }, { id: uid(), name: 'ETF de índice', type: 'Ações', invested: 3000, current: 3310, date: `${ym}-01` }],
+    piggies: [{ id: uid(), name: 'Reserva de emergência', bank: 'Cofrinho do banco', rate: '100% do CDI', goal: 10000, created: `${ym}-01`, moves: [
+      { id: uid(), date: `${ym}-01`, kind: 'in', amount: 3000, note: 'Saldo inicial' }, { id: uid(), date: `${ym}-05`, kind: 'in', amount: 500, note: '' }, { id: uid(), date: `${ym}-10`, kind: 'yield', amount: 31.4, note: '' }] }] };
   save();
 }
 
@@ -610,7 +615,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#add-inv').onclick = () => editInvestment();
   $('#r-csv').onclick = exportCsv;
   $('#btn-seed').onclick = async () => { if (!state.transactions.length || await ask('Isso substitui lançamentos, orçamentos, metas e investimentos pelos de exemplo (dívidas, tarefas e notas são mantidas). Continuar?', 'Substituir')) { seed(); byId('settings')?.close(); toast('Dados de exemplo carregados'); } };
-  $('#btn-clear').onclick = async () => { if (await ask('Apagar TODOS os dados deste navegador (lançamentos, tarefas, notas, dívidas e o resto)? Não dá para desfazer.', 'Apagar tudo')) { state = { transactions: [], budgets: {}, goals: [], investments: [] }; save(); byId('settings')?.close(); toast('Todos os dados foram apagados', 'warn'); } };
+  $('#btn-clear').onclick = async () => { if (await ask('Apagar TODOS os dados deste navegador (lançamentos, tarefas, notas, dívidas e o resto)? Não dá para desfazer.', 'Apagar tudo')) { state = { transactions: [], budgets: {}, goals: [], investments: [], piggies: [] }; save(); byId('settings')?.close(); toast('Todos os dados foram apagados', 'warn'); } };
 
   // Limites do orçamento (campo editável na tabela)
   $('#bud-table').addEventListener('change', (e) => { if (e.target.dataset.bud) { state.budgets[e.target.dataset.bud] = Math.max(+e.target.value || 0, 0); save(); } });
