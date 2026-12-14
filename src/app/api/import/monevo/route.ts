@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cloudRoute } from "@/lib/cloud-store";
 import { db } from "@/lib/db";
 import { apiError, AppError, guardWrite, modeOf } from "@/lib/http";
 import { autoImportMonevo2, importMonevo2, parseMonevo2 } from "@/lib/monevo-import";
 export const dynamic = "force-dynamic";
 
 /** Importa os dados do Monevo 2: { file } com o conteúdo do arquivo, ou { auto: true }. */
-export async function POST(request: NextRequest) {
+export const POST = cloudRoute(async function POST(request: NextRequest) {
   try {
     guardWrite(request);
     const mode = modeOf(request),
@@ -19,4 +20,4 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return apiError(error);
   }
-}
+}, apiError);
