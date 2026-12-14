@@ -429,3 +429,17 @@ dialog[open], .pop:popover-open, #menu:popover-open, #cal:popover-open { animati
 .btn.on { border-color: var(--primary); color: var(--primary); }
 .dd > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .view { min-width: 0; }
+
+/* Títulos ordenáveis (Transações) */
+th.sortable { padding: 0; }
+.th-sort { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; width: 100%; padding: 10px 8px; cursor: pointer; color: inherit; font: inherit; border-radius: 6px; }
+th.num .th-sort { flex-direction: row-reverse; justify-content: flex-start; }
+.panel.flush table th.sortable:first-child { padding-left: 10px; }
+.th-sort:hover { color: var(--ink); }
+.th-sort:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.th-sort.on { color: var(--ink); }
+.sort-ic { display: inline-grid; width: 14px; height: 14px; opacity: 0; transition: transform .15s var(--ease), opacity .15s; }
+.sort-ic svg { width: 14px; height: 14px; }
+.th-sort:hover .sort-ic { opacity: .45; }
+.sort-ic.asc, .sort-ic.desc { opacity: 1; }
+.sort-ic.asc { transform: rotate(180deg); }

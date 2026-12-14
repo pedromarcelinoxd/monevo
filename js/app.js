@@ -277,17 +277,46 @@ function txRow(t) {
     ${acts(main, ib('copy', 'Duplicar', `data-act="dup-tx" data-id="${t.id}"`), ib('edit', 'Editar', `data-act="edit-tx" data-id="${t.id}"`), ib('trash', 'Excluir', `data-act="del-tx" data-id="${t.id}"`, 'del'))}</tr>`;
 }
 const TX_COLS = 6;
+/* Ordenação da tabela de Transações: clique no título da coluna (de novo inverte). Fica salva. */
+const TX_SORT_COLS = [['date', 'Data'], ['desc', 'Descrição'], ['cat', 'Categoria'], ['status', 'Situação'], ['amount', 'Valor', 'num']];
+const TX_SORT_FIRST = { date: 'desc', amount: 'desc' };   // ao clicar pela 1ª vez: datas e valores começam do maior
+let txSort = (() => { try { const s = JSON.parse(localStorage.getItem('caderno_txsort')); if (s && TX_SORT_COLS.some((c) => c[0] === s.key) && ['asc', 'desc'].includes(s.dir)) return s; } catch { /* padrão */ } return { key: 'date', dir: 'desc' }; })();
+const STATUS_RANK = { vencido: 0, proximo: 1, pendente: 2, pago: 3 };
+const txStatusRank = (t) => (t.type === 'receita' ? (t.paid === false ? 2.5 : 4) : STATUS_RANK[status(t)] ?? 5);
+const txSigned = (t) => (t.type === 'receita' ? t.amount : -t.amount);
+const cmpText = (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
+function txCompare(a, b) {
+  const { key, dir } = txSort, m = dir === 'asc' ? 1 : -1;
+  const by = { date: () => a.date.localeCompare(b.date), desc: () => cmpText(a.desc, b.desc), cat: () => cmpText(a.category, b.category), status: () => txStatusRank(a) - txStatusRank(b), amount: () => txSigned(a) - txSigned(b) }[key];
+  // Desempate: data (na mesma direção quando a coluna é a data; senão, mais recente primeiro) e depois descrição
+  return m * by() || (key === 'date' ? 0 : b.date.localeCompare(a.date)) || cmpText(a.desc, b.desc) || m * String(a.id).localeCompare(String(b.id));
+}
+function txSortHead() {
+  const th = ([k, label, cls]) => {
+    const on = txSort.key === k, dir = on ? txSort.dir : '';
+    const hint = on ? (dir === 'asc' ? 'crescente' : 'decrescente') : '';
+    return `<th class="sortable${cls ? ' ' + cls : ''}" aria-sort="${on ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th-sort${on ? ' on' : ''}" data-sort="${k}" title="Ordenar por ${label.toLowerCase()}${hint ? ' (agora: ' + hint + ')' : ''}">${label}<span class="sort-ic ${dir}" aria-hidden="true">${icon('down')}</span></button></th>`;
+  };
+  return '<tr>' + TX_SORT_COLS.map(th).join('') + '<th><span class="sr">Ações</span></th></tr>';
+}
+function setTxSort(key) {
+  txSort = txSort.key === key ? { key, dir: txSort.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: TX_SORT_FIRST[key] || 'asc' };
+  localStorage.setItem('caderno_txsort', JSON.stringify(txSort));
+  renderTransactions();
+  document.querySelector(`#tx-table [data-sort="${key}"]`)?.focus();
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('#tx-table [data-sort]'); if (b) setTxSort(b.dataset.sort); });
 function renderTransactions() {
   const ym = curMonth(), q = $('#f-search').value.toLowerCase(), k = $('#f-kind').value, c = $('#f-cat').value, s = $('#f-status').value, all = $('#f-all').checked;
   const fr = $('#f-from').value, to = $('#f-to').value;   // intervalo de datas (tem prioridade sobre o mês)
   const list = state.transactions
     .filter((t) => (fr || to ? (!fr || t.date >= fr) && (!to || t.date <= to) : all || monthOf(t.date) === ym) && (!k || t.kind === k) && (!c || t.category === c) && (!s || (s === 'areceber' ? t.type === 'receita' && t.paid === false : status(t) === s)) && t.desc.toLowerCase().includes(q))
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort(txCompare);
   const filtered = q || k || c || s || all || fr || to;
   $('#f-more').classList.toggle('on', !!(all || fr || to));
   const tin = list.filter((t) => t.type === 'receita').reduce((a, t) => a + t.amount, 0), tout = list.filter((t) => t.type === 'despesa').reduce((a, t) => a + t.amount, 0);
   $('#tx-sum').innerHTML = list.length ? `<span><b>${plural(list.length, 'lançamento', 'lançamentos')}</b>${fr || to ? ' no período' : all ? ' em todos os meses' : ''}</span><span>Entradas <b class="pos">${brl(tin)}</b></span><span>Saídas <b class="neg">${brl(tout)}</b></span><span>Resultado <b>${brl(tin - tout)}</b></span>` : '';
-  $('#tx-table').innerHTML = TX_HEAD + (list.map(txRow).join('') || (filtered
+  $('#tx-table').innerHTML = txSortHead() + (list.map(txRow).join('') || (filtered
     ? empty(TX_COLS, '<strong>Nada encontrado</strong>Nenhum lançamento combina com esses filtros.', '<br><button class="mini" type="button" data-clear-filters>Limpar filtros</button>')
     : empty(TX_COLS, '<strong>Nenhum lançamento neste mês</strong>Registre receitas e despesas para acompanhar o saldo, o orçamento e os relatórios.', '<br><button class="btn" type="button" data-act="new-tx">Novo lançamento</button>')));
 }
