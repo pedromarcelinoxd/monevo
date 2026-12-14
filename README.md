@@ -35,7 +35,7 @@ tests/desktop.test.js ← testes do programa (npm run test:desktop)
 ## 2) Configurar o app
 Edite `js/config.js`:
 ```js
-window.CADERNO_CONFIG = { SUPABASE_URL: 'https://xxxx.supabase.co', SUPABASE_ANON_KEY: 'sua-chave-anon' };
+window.MONEVO_CONFIG = { SUPABASE_URL: 'https://xxxx.supabase.co', SUPABASE_ANON_KEY: 'sua-chave-anon' };
 ```
 > A URL e a chave **anon** são públicas por projeto: quem protege os dados é o RLS. **Nunca** use a chave `service_role` aqui (nem em nenhum arquivo do site).
 
@@ -52,6 +52,7 @@ O `vercel.json` já aplica CSP e outros cabeçalhos de segurança (libera apenas
 - **Busca rápida** (`Ctrl K` ou `/`): encontra lançamentos, tarefas, compromissos e notas, e leva a qualquer tela ou ação.
 - **Alertas** (sino): contas vencidas ou vencendo em 7 dias, orçamentos estourados e avisos de dívidas. As telas de resumo mostram só uma faixa curta com a contagem.
 - **Mês de referência** com setas no topo do Painel, Transações e Orçamento (no teclado, `←` e `→`).
+- **Ordenar Transações:** clique no título da coluna (Data, Descrição, Categoria, Situação ou Valor); clicar de novo inverte a ordem. A escolha fica salva.
 - **Atalhos:** `N` novo lançamento · `H` ocultar/mostrar valores.
 - **Configurações e dados** (rodapé do menu): tema claro/escuro, cor de destaque, backup, dados de exemplo e “Apagar tudo”.
 - **Celular:** menu lateral vira gaveta e há uma barra inferior com Início, Transações, Novo, Agenda e Mais.
