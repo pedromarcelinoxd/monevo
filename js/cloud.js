@@ -11,7 +11,7 @@
   const CFG = typeof MONEVO_CONFIG !== 'undefined' ? MONEVO_CONFIG : {};
   const CFG_SET = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY), CLOUD_ON = CFG_SET && typeof supabase !== 'undefined';
   const LEGACY_KEY = 'caderno_contas_v1';
-  const LIST_KEYS = ['transactions', 'goals', 'investments', 'debts', 'recurring', 'tasks', 'events', 'notes', 'projects', 'areas'];
+  const LIST_KEYS = ['transactions', 'goals', 'investments', 'piggies', 'debts', 'recurring', 'tasks', 'events', 'notes', 'projects', 'areas'];
   const OBJ_KEYS = ['budgets', 'debtPlan'];                       // objetos únicos → id fixo "main"
   const emptyState = () => ({ transactions: [], budgets: {}, goals: [], investments: [] });
   const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };

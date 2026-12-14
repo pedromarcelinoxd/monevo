@@ -32,7 +32,7 @@ function openFloat(id, btn, html) {
 }
 const NEW_ITEMS = [
   ['Lançamento', 'swap', 'N', () => editTransaction()], ['Tarefa', 'tasks', '', () => editTask()], ['Compromisso', 'calendar', '', () => editEvent()],
-  ['Nota', 'note', '', () => editNote()], ['Parcela ou assinatura', 'repeat', '', () => editRecurring()], ['Meta de economia', 'target', '', () => editGoal()],
+  ['Nota', 'note', '', () => editNote()], ['Parcela ou assinatura', 'repeat', '', () => editRecurring()], ['Meta de economia', 'target', '', () => editGoal()], ['Cofrinho', 'piggy', '', () => editPiggy()],
 ];
 function openNewMenu(btn) {
   const el = openFloat('newmenu', btn, NEW_ITEMS.map(([n, ic, k], i) => `<button type="button" class="pop-item" role="menuitem" data-new-i="${i}">${icon(ic)}${n}${k ? `<kbd>${k}</kbd>` : ''}</button>`).join(''));

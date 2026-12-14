@@ -8,12 +8,12 @@
 /* ---------- 1. PAINEL ---------- */
 function renderExtras(list, ym) { renderNetWorth(); renderForecast(); renderInsights(list, ym); }
 
-/** Patrimônio líquido = saldo atual + investimentos − dívidas em aberto. */
+/** Patrimônio líquido = saldo atual + investimentos + cofrinhos − dívidas em aberto. */
 function renderNetWorth() {
-  const inv = state.investments.reduce((a, i) => a + i.current, 0);
+  const inv = state.investments.reduce((a, i) => a + i.current, 0) + (typeof piggyTotal === 'function' ? piggyTotal() : 0);
   const debt = typeof allDebts === 'function' ? allDebts().filter((x) => x.st !== 'arquivada').reduce((a, x) => a + x.L.bal, 0) : 0;
   const nw = lastBal.now + inv - debt;
-  $('#cards-bal').insertAdjacentHTML('beforeend', card('Patrimônio líquido', brl(nw), nw >= 0 ? 'pri' : 'neg', `<small>Saldo atual + investimentos (${brl(inv)}) − dívidas (${brl(debt)})</small>`));
+  $('#cards-bal').insertAdjacentHTML('beforeend', card('Patrimônio líquido', brl(nw), nw >= 0 ? 'pri' : 'neg', `<small>Saldo atual + investimentos e cofrinhos (${brl(inv)}) − dívidas (${brl(debt)})</small>`));
 }
 
 /** Projeção de caixa: parte do saldo atual e aplica contas a pagar e receitas a receber nos próximos 30 dias. */
@@ -56,9 +56,9 @@ function exportBackup() {
 async function importBackup(file) {
   try {
     const s = JSON.parse(await file.text()).state;
-    if (!s || !Array.isArray(s.transactions) || ['goals', 'investments', 'debts', 'recurring', 'tasks', 'events', 'notes', 'projects', 'areas'].some((k) => s[k] && !Array.isArray(s[k]))) throw new Error('formato');
+    if (!s || !Array.isArray(s.transactions) || ['goals', 'investments', 'piggies', 'debts', 'recurring', 'tasks', 'events', 'notes', 'projects', 'areas'].some((k) => s[k] && !Array.isArray(s[k]))) throw new Error('formato');
     if (!(await ask(`Importar este backup? Todos os dados atuais (inclusive na nuvem) serão substituídos (${s.transactions.length} lançamentos no arquivo).`, 'Importar'))) return;
-    state = Object.assign({ transactions: [], budgets: {}, goals: [], investments: [] }, s); save(); toast('Backup importado com sucesso');
+    state = Object.assign({ transactions: [], budgets: {}, goals: [], investments: [], piggies: [] }, s); save(); toast('Backup importado com sucesso');
   } catch { toast('Arquivo inválido: use um backup exportado por este sistema.', 'neg'); }
 }
 
