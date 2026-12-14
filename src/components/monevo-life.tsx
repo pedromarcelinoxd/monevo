@@ -43,6 +43,7 @@ import {
   isoWeek,
   itemsOf,
   longDate,
+  manualAccounts,
   monthTitle,
   plusDays,
   shortDate,
@@ -388,7 +389,7 @@ export function TodayView({ data, mutate, navigate }: MonevoProps) {
         </form>
       </div>
       <div className="summary-grid monevo-four">
-        <StatCard label="Saldo em conta" value={<Amount value={cash} />} icon={Wallet} tone={cash < 0 ? "negative" : undefined} hint="Recebido − pago − guardado" />
+        <StatCard label="Saldo em conta" value={<Amount value={cash} />} icon={Wallet} tone={cash < 0 ? "negative" : undefined} hint={manualAccounts(data).length ? `Conta principal + ${manualAccounts(data).map((a) => a.name).join(" + ")}` : "Recebido − pago − guardado"} />
         <StatCard label="Contas a vencer" value={<Amount value={billsSum} />} icon={Receipt} tone={bills.some((b) => b.date < now) ? "negative" : undefined} hint={bills.length ? `${bills.length} em 7 dias ou vencidas` : "Nada vencendo em 7 dias"} />
         <StatCard label="Tarefas para hoje" value={String(dueNow.length)} icon={CheckCircle} hint={`${late.length ? `${late.length} atrasada(s) · ` : ""}${items.tasks.filter((t) => t.done && t.doneAt === now).length} concluída(s) hoje`} />
         <StatCard label="Compromissos hoje" value={String(todayEvents.length)} icon={CalendarDots} hint={`${projects.length} projeto(s) ativo(s)${debtsLate ? ` · ${debtsLate} dívida(s) atrasada(s)` : ""}`} />
