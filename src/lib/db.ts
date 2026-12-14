@@ -79,6 +79,21 @@ const globalDb = globalThis as unknown as {
   financeDb?: Database.Database;
   financeDbSchemaVersion?: number;
 };
+/** Caminho do arquivo do banco (na Vercel, em /tmp, sincronizado com o Vercel Blob). */
+export function databaseFile() {
+  return (
+    process.env.DATABASE_PATH ||
+    (process.env.VERCEL
+      ? path.join("/tmp", "monevo.sqlite")
+      : path.join(process.cwd(), "data", "finances.sqlite"))
+  );
+}
+/** Fecha a conexão; a próxima chamada de db() reabre o arquivo. */
+export function closeDb() {
+  globalDb.financeDb?.close();
+  globalDb.financeDb = undefined;
+  globalDb.financeDbSchemaVersion = undefined;
+}
 export function db() {
   if (globalDb.financeDb) {
     if (globalDb.financeDbSchemaVersion === SCHEMA_VERSION)
@@ -95,12 +110,14 @@ export function db() {
     globalDb.financeDb.close();
     globalDb.financeDb = undefined;
   }
-  const onVercel = Boolean(process.env.VERCEL);
-  const file =
-    process.env.DATABASE_PATH ||
-    (onVercel
-      ? path.join("/tmp", "clara-finances.sqlite")
-      : path.join(process.cwd(), "data", "finances.sqlite"));
+  // Na Vercel (ou com o banco sincronizado no Blob) o arquivo é baixado e
+  // substituído inteiro, então não pode haver arquivos -wal/-shm ao lado.
+  const onVercel = Boolean(
+    process.env.VERCEL ||
+      process.env.BLOB_READ_WRITE_TOKEN ||
+      process.env.MONEVO_FAKE_BLOB_DIR,
+  );
+  const file = databaseFile();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const database = new Database(file);
   // Em serverless o filesystem é efêmero; DELETE evita arquivos -wal/-shm em /tmp.
