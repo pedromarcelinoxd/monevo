@@ -1,0 +1,129 @@
+name: Desktop
+
+on:
+  push:
+    tags:
+      - "desktop-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      # O lockfile não grava gypfile:false. O npm ci chama node-gyp no
+      # better-sqlite3, e o Visual Studio 18 do runner não é reconhecido.
+      # O prebuild já vem no pacote, então os scripts de instalação ficam de fora.
+      - name: Dependências do app
+        shell: bash
+        run: |
+          npm ci --ignore-scripts
+          if [ -f node_modules/esbuild/install.js ]; then
+            node node_modules/esbuild/install.js
+          fi
+
+      - name: Dependências do desktop
+        run: npm --prefix desktop ci
+
+      - name: Testes do shell
+        run: npm --prefix desktop test
+
+      - name: Versão da tag
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        shell: bash
+        env:
+          DESKTOP_TAG: ${{ github.ref_name }}
+        run: node desktop/scripts/set-version.cjs "${DESKTOP_TAG#desktop-v}"
+
+      - name: Instalador Windows
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run desktop:dist:win
+
+      - name: Artefatos
+        uses: actions/upload-artifact@v4
+        with:
+          name: clara-finance-win-x64
+          if-no-files-found: error
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.blockmap
+            desktop/release/latest.yml
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - name: Dependências do app
+        run: npm ci
+
+      - name: Dependências do desktop
+        run: npm --prefix desktop ci
+
+      - name: Testes do shell
+        run: npm --prefix desktop test
+
+      - name: Versão da tag
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        shell: bash
+        env:
+          DESKTOP_TAG: ${{ github.ref_name }}
+        run: node desktop/scripts/set-version.cjs "${DESKTOP_TAG#desktop-v}"
+
+      - name: Disco e zip do macOS
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run desktop:dist:mac
+
+      - name: Artefatos
+        uses: actions/upload-artifact@v4
+        with:
+          name: clara-finance-mac
+          if-no-files-found: error
+          path: |
+            desktop/release/*.dmg
+            desktop/release/*.zip
+            desktop/release/*.blockmap
+            desktop/release/latest-mac.yml
+
+  publish-release:
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar artefatos
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
