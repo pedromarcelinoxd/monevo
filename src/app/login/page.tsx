@@ -1,4 +1,5 @@
 import { MonevoMark } from "@/components/monevo-mark";
+import { PixelWordmark } from "@/components/pixel-wordmark";
 import { safeNext } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export default async function LoginPage({
       <form className="monevo-login-card" method="post" action="/api/login">
         <div className="monevo-login-brand">
           <MonevoMark className="brand-mark" />
-          <span className="brand-type monevo-wordmark">monevo</span>
+          <PixelWordmark word="monevo" className="brand-type monevo-wordmark" />
         </div>
         <h1>Entrar</h1>
         <p>Digite a senha para ver suas finanças.</p>

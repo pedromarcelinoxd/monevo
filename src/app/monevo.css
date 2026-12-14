@@ -1294,3 +1294,18 @@ html.dark .clara-agent-cursor-type.niko-wordmark {
   font-size: 12px;
   color: inherit;
 }
+
+/* Wordmarks em pixel art: o tamanho vem do próprio SVG. */
+.brand-type.monevo-wordmark,
+html:not(.dark) .brand-type.monevo-wordmark {
+  flex-shrink: 0;
+}
+html:not(.dark) .clara-agent-cursor-type.niko-wordmark,
+html.dark .clara-agent-cursor-type.niko-wordmark {
+  height: 10px;
+}
+.clara-agent-float-title.niko-wordmark {
+  flex: 0 0 auto;
+  padding-inline: 4px 0;
+  margin-right: auto;
+}

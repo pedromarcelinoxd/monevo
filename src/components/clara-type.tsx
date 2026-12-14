@@ -1,8 +1,13 @@
-/** Nome do assistente (Niko) no topo do chat, no mesmo estilo do "monevo". */
+import { PixelWordmark } from "@/components/pixel-wordmark";
+
+/** Nome do assistente (Niko) no topo do chat, em pixel art como o "monevo". */
 export function ClaraType({ className }: { className?: string }) {
   return (
-    <span className={`${className ?? ""} niko-wordmark`} aria-hidden="true">
-      niko
-    </span>
+    <PixelWordmark
+      word="niko"
+      scale={2}
+      className={`${className ?? ""} niko-wordmark`}
+      decorative
+    />
   );
 }

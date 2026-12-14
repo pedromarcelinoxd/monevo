@@ -130,6 +130,8 @@ export type ClaraMockResult = {
   suggestions?: ClaraSuggestion[];
   card?: ClaraAgentCard;
   action?: ClaraAgentAction;
+  /** As regras não entenderam: o chat pode perguntar à IA. */
+  fallback?: boolean;
 };
 
 const SUGGEST_OPEN_ACCOUNTS: ClaraSuggestion = {
@@ -784,6 +786,7 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
     reply:
       "Não entendi bem. Digite /help pra ver o que eu já sei responder, ou pergunte ritmo do mês, resumo, metas, saldo ou patrimônio.",
     suggestions: [SUGGEST_HELP, SUGGEST_PACE, SUGGEST_SUMMARY],
+    fallback: true,
   };
 }
 

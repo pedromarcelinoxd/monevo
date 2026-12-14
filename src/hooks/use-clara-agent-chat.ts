@@ -21,6 +21,7 @@ import {
   type ClaraView,
 } from "@/lib/clara-mock-agent";
 import type { FinanceData } from "@/lib/types";
+import { askClaraAi, buildClaraAiContext } from "@/lib/clara-ai-context";
 
 function nextId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -122,7 +123,7 @@ export function useClaraAgentChat({
       appendClaraChatMessages(userMessage);
       setClaraPending(true);
       try {
-        const result = await runClaraMock({
+        let result = await runClaraMock({
           message: text,
           data,
           currentView,
@@ -132,6 +133,17 @@ export function useClaraAgentChat({
             .map((row) => row.text)
             .slice(-6),
         });
+        if (result.fallback) {
+          const aiReply = await askClaraAi(
+            text,
+            buildClaraAiContext(data),
+            store.messages
+              .filter((row) => row.role === "user" || row.role === "assistant")
+              .map((row) => ({ role: row.role as "user" | "assistant", text: row.text }))
+              .slice(-12),
+          );
+          if (aiReply) result = { reply: aiReply };
+        }
         const assistantMessage: ClaraChatMessage = {
           id: nextId(),
           role: "assistant",
