@@ -1267,3 +1267,30 @@ html:not(.dark) .brand-type.monevo-wordmark {
     max-width: 100%;
   }
 }
+
+/* ---------- Niko: nome no topo do chat ---------- */
+.brand-type.niko-wordmark,
+html:not(.dark) .brand-type.niko-wordmark,
+html.dark .brand-type.niko-wordmark {
+  display: block;
+  height: auto;
+  width: auto;
+  filter: none;
+  color: var(--foreground);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.6px;
+  white-space: nowrap;
+  user-select: none;
+}
+.clara-agent-topbar-title.niko-wordmark {
+  font-size: 18px;
+}
+.clara-agent-float-title.niko-wordmark {
+  font-size: 16px;
+}
+html:not(.dark) .clara-agent-cursor-type.niko-wordmark,
+html.dark .clara-agent-cursor-type.niko-wordmark {
+  font-size: 12px;
+  color: inherit;
+}

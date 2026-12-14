@@ -418,7 +418,7 @@ export function ClaraAgentFloat({
               >
                 <div className="clara-agent-composer-inner">
                   <Textarea
-                    aria-label="Mensagem para a Clara"
+                    aria-label="Mensagem para o Niko"
                     className="clara-agent-composer-input is-compact"
                     value={draft}
                     rows={1}

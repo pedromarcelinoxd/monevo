@@ -753,7 +753,7 @@ function buildLumeCardHtml({
       <div class="goal-lume-face goal-lume-back" aria-hidden="true">
         <div class="goal-lume-glow"></div>
         <div class="goal-lume-pattern"></div>
-        <div class="goal-lume-mark">clara.</div>
+        <div class="goal-lume-mark">monevo.</div>
       </div>
     </div>
   `;

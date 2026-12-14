@@ -47,12 +47,29 @@ import {
 import {
   balanceOnReply,
   parseBalanceOn,
+  parseTargetDate,
   parseQuickEntry,
   parseSpendUntil,
   quickEntryReply,
   spendUntilReply,
   type QuickEntry,
 } from "@/lib/clara-quick-entry";
+import {
+  VAGUE_FOLLOW_UP,
+  affordReply,
+  billsReply,
+  carryOverDate,
+  compareReply,
+  earnedReply,
+  fixMessage,
+  lastEntryReply,
+  onlyDate,
+  parsePeriod,
+  wantsHowAmI,
+  spentReply,
+} from "@/lib/clara-understand";
+import { money } from "@/lib/format";
+import { cashBalance } from "@/lib/monevo";
 import type { Account, Connection, FinanceData } from "@/lib/types";
 import type { AgentStep } from "@ui-sdk/react/agent";
 
@@ -60,8 +77,8 @@ import type { AgentStep } from "@ui-sdk/react/agent";
  * Mock only. Swap later for an LLM that calls agentTools + a read-accounts tool.
  * Persona lives in replies, not in chrome copy.
  */
-export const CLARA_PERSONA = `Você é a Clara, personagem do logo do app de finanças.
-Fale como uma vó carinhosa: tom afetuoso, indica o certo com calma, sem sermão longo.
+export const CLARA_PERSONA = `Você é o Niko, o gatinho do logo do app de finanças.
+Fale com carinho: tom afetuoso, indica o certo com calma, sem sermão longo.
 Use português do Brasil. Números claros em reais. Nunca invente contas.
 Nunca use travessão (—) nas respostas. Prefira ponto, vírgula ou dois-pontos.
 Quando o maior gasto ou o destaque for Alimentação, inclua: "Mas é isso aí, a gente tem que comer bem."
@@ -395,9 +412,6 @@ export type ClaraMockInput = {
   history?: string[];
 };
 
-/** "qual valor?", "quanto?", "e aí, quanto dá?": pede o número da pergunta anterior. */
-const VAGUE_FOLLOW_UP =
-  /^(?:e\s+)?(?:a[ií],?\s+)?(?:mas\s+)?(?:qual|quanto|quantos)(?:\s+(?:o|é|e|eh|seria|fica|dá|da))?(?:\s+(?:o\s+)?(?:valor|numero|número|total))?(?:\s+(?:então|entao|exato|certinho))?\s*\??$/i;
 
 export function wantsUndo(message: string) {
   return (
@@ -407,9 +421,22 @@ export function wantsUndo(message: string) {
   );
 }
 
+/** Sem banco conectado, responde com o saldo da conta principal e da Carteira. */
+function cashOrEmptyReply(data: FinanceData) {
+  if (!data.transactions.length && !data.accounts.length) return emptyBalancesReply();
+  return `Hoje você tem ${money(cashBalance(data))} em conta, meu bem. É o que entrou menos o que saiu, contando a Carteira.`;
+}
+
+/** "quanto gastei em Alimentação em novembro": o cartão de categorias responde melhor. */
+function categoryCardFits(text: string, data: FinanceData) {
+  if (!wantsCategorySpend(text) || !resolveCategoryFromMessage(text, data)) return false;
+  const period = parsePeriod(text);
+  return !period || /^(em [a-zç]+|neste mês|no mês passado.*)$/.test(period.label);
+}
+
 /** Classifies the user message and returns a persona reply plus optional nav/UI steps. */
 export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
-  const text = input.message.trim();
+  const text = fixMessage(input.message.trim());
   if (!text) {
     return {
       reply:
@@ -426,7 +453,7 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
   if (destructiveRequest(text)) {
     return {
       reply:
-        "Isso eu não faço sozinha, meu bem: excluir ou sincronizar pede a sua confirmação na tela. Melhor você clicar com calma.",
+        "Isso eu não faço sozinho, meu bem: excluir ou sincronizar pede a sua confirmação na tela. Melhor você clicar com calma.",
       suggestions: [SUGGEST_BALANCES, SUGGEST_DASHBOARD],
     };
   }
@@ -444,7 +471,7 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
     if (!last) {
       return {
         reply:
-          "Não tem nada pra desfazer agora, meu bem. Eu só desfaço a última ação que eu mesma fiz.",
+          "Não tem nada pra desfazer agora, meu bem. Eu só desfaço a última ação que eu mesmo fiz.",
         suggestions: [SUGGEST_HELP, SUGGEST_GOALS],
       };
     }
@@ -479,12 +506,12 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
     };
   }
 
-  const followUp = VAGUE_FOLLOW_UP.test(text)
-    ? [...(input.history ?? [])]
-        .reverse()
-        .find((previous) => parseSpendUntil(previous) || parseBalanceOn(previous))
-    : undefined;
-  if (VAGUE_FOLLOW_UP.test(text) && !followUp) {
+  const history = input.history ?? [];
+  if (VAGUE_FOLLOW_UP.test(text)) {
+    // Repete a última pergunta de verdade, agora com os números.
+    const index = history.findLastIndex((previous) => !VAGUE_FOLLOW_UP.test(fixMessage(previous.trim())));
+    if (index >= 0)
+      return planClaraReply({ ...input, message: history[index], history: history.slice(0, index) });
     const card = paceInsight(input.data, resolveMonthFromMessage(text));
     return {
       reply: paceReply(card),
@@ -492,7 +519,36 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
       suggestions: [SUGGEST_SUMMARY, SUGGEST_PENDING],
     };
   }
-  const balanceOn = parseBalanceOn(followUp ?? text);
+  const carried = carryOverDate(text, history);
+  if (carried) return planClaraReply({ ...input, message: carried, history: [] });
+  const loneDate = onlyDate(text);
+  const loneTarget = loneDate ? parseTargetDate(loneDate) : null;
+  if (loneTarget) {
+    // "e no dia 25?" sem pergunta antes: o saldo previsto é o mais útil.
+    return {
+      reply: balanceOnReply(input.data, loneTarget),
+      suggestions: [SUGGEST_PENDING, SUGGEST_PACE],
+    };
+  }
+
+  if (wantsHowAmI(text)) {
+    const card = paceInsight(input.data, resolveMonthFromMessage(text));
+    return {
+      reply: paceReply(card),
+      card: card.empty ? undefined : card,
+      suggestions: [SUGGEST_SUMMARY, SUGGEST_CATEGORY, SUGGEST_PENDING],
+    };
+  }
+
+  const afford = affordReply(text, input.data);
+  if (afford) {
+    return {
+      reply: afford,
+      suggestions: [SUGGEST_PACE, SUGGEST_PENDING, SUGGEST_SUMMARY],
+    };
+  }
+
+  const balanceOn = parseBalanceOn(text);
   if (balanceOn) {
     return {
       reply: balanceOnReply(input.data, balanceOn),
@@ -500,11 +556,32 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
     };
   }
 
-  const spendUntil = parseSpendUntil(followUp ?? text);
+  const spendUntil = parseSpendUntil(text);
   if (spendUntil) {
     return {
       reply: spendUntilReply(input.data, spendUntil),
       suggestions: [SUGGEST_PENDING, SUGGEST_PACE, SUGGEST_SUMMARY],
+    };
+  }
+
+  const bills = billsReply(text, input.data);
+  if (bills) {
+    return {
+      reply: bills,
+      suggestions: [SUGGEST_PENDING, SUGGEST_PACE],
+    };
+  }
+
+  const generic =
+    lastEntryReply(text, input.data) ??
+    compareReply(text, input.data) ??
+    (wantsBiggestExpense(text) || categoryCardFits(text, input.data)
+      ? null
+      : (spentReply(text, input.data) ?? earnedReply(text, input.data)));
+  if (generic) {
+    return {
+      reply: generic,
+      suggestions: [SUGGEST_CATEGORY, SUGGEST_SUMMARY, SUGGEST_PACE],
     };
   }
 
@@ -520,7 +597,7 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
         ? netWorthInsight(input.data)
         : balancesInsight(input.data);
     const detail = !card
-      ? emptyBalancesReply()
+      ? cashOrEmptyReply(input.data)
       : card.type === "account"
         ? accountCardReply(card)
         : card.type === "net-worth"
@@ -679,7 +756,7 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
       text,
     );
     return {
-      reply: card ? balancesReply(card) : emptyBalancesReply(),
+      reply: card ? balancesReply(card) : cashOrEmptyReply(input.data),
       card: card ?? undefined,
       view: goAccounts ? "accounts" : undefined,
       steps: goAccounts ? openViewSteps("accounts") : undefined,
@@ -691,7 +768,7 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
     return {
       reply: "Deixei o campo da mensagem prontinho pra você escrever de novo.",
       view: "clara",
-      steps: [{ ref: "Mensagem para a Clara", action: "clear" }],
+      steps: [{ ref: "Mensagem para o Niko", action: "clear" }],
       suggestions: [SUGGEST_BALANCES],
     };
   }

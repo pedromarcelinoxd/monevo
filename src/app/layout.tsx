@@ -22,9 +22,6 @@ export const metadata: Metadata = {
     title: "Monevo",
     statusBarStyle: "black-translucent",
   },
-  icons: {
-    apple: "/app-icons/apple-touch-icon.png",
-  },
 };
 
 export const viewport: Viewport = {

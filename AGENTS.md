@@ -12,9 +12,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Use português direto, títulos funcionais e rótulos curtos. Não use slogans, frases motivacionais, linguagem emocional ou subtítulos decorativos. Inclua explicações apenas quando necessárias para operar o sistema ou interpretar os dados.
 
-## Textos da Clara (agente)
+## Textos do Niko (agente)
 
-Respostas do chat da Clara seguem a persona em `src/lib/clara-mock-agent.ts` (`CLARA_PERSONA`). Não use travessão (—) em nenhuma mensagem da Clara: prefira ponto, vírgula ou dois-pontos.
+Respostas do chat do Niko seguem a persona em `src/lib/clara-mock-agent.ts` (`CLARA_PERSONA`). Não use travessão (—) em nenhuma mensagem do Niko: prefira ponto, vírgula ou dois-pontos.
 
 ## Tema e tipografia
 

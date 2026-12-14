@@ -46,7 +46,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ClaraMark } from "./clara-mark";
+import { MonevoMark } from "./monevo-mark";
 import { ClaraAgentFloat } from "./clara-agent-float";
 import { ClaraAgentView } from "./clara-agent-view";
 import { ClaraAgentVoiceOverlay } from "./clara-agent-voice-overlay";
@@ -694,7 +694,7 @@ export function FinanceApp() {
                   onClick={() => navigate("today")}
                   aria-label="Monevo, página inicial"
                 >
-                  <ClaraMark className="brand-mark" />
+                  <MonevoMark className="brand-mark" />
                   <span className="brand-type monevo-wordmark">monevo</span>
                 </button>
                 <button

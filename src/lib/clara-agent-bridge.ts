@@ -26,7 +26,7 @@ function allowStep(step: AgentAction, context: { signal: AbortSignal }) {
 /** Bridge ui-sdk: create once on the client before the page uses it. */
 export function getClaraAgent() {
   if (typeof window === "undefined") {
-    throw new Error("A bridge da Clara só existe no navegador.");
+    throw new Error("A bridge do Niko só existe no navegador.");
   }
   if (!agent) {
     agent = createAgent({ allow: allowStep });

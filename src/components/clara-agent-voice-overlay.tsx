@@ -376,10 +376,10 @@ export function ClaraAgentVoiceOverlay({
         ? `Microfone mutado${outputMuted ? " · Voz mutada" : ""}`
         : phase === "thinking" || voiceBusy || pending
           ? outputMuted
-            ? "Clara pensando… Resposta no chat."
-            : "Clara pensando…"
+            ? "Niko pensando… Resposta no chat."
+            : "Niko pensando…"
           : phase === "speaking"
-            ? "Clara falando…"
+            ? "Niko falando…"
             : phase === "hearing"
               ? `${interim || "Ouvindo…"}${muteSuffix}`
               : `Ouvindo…${muteSuffix}`;
@@ -459,8 +459,8 @@ export function ClaraAgentVoiceOverlay({
                     )}
                     aria-label={
                       outputMuted
-                        ? "Ativar voz da Clara"
-                        : "Silenciar voz da Clara"
+                        ? "Ativar voz do Niko"
+                        : "Silenciar voz do Niko"
                     }
                     aria-pressed={outputMuted}
                     onClick={() => setOutputMuted((value) => !value)}

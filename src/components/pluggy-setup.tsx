@@ -74,16 +74,16 @@ function externalLink(href: string, label: string) {
 
 function storageNote(access: Access) {
   if (access.source === "desktop" && access.storage === "safe") {
-    return "Conferido. Salvo no cofre do sistema, só neste computador. A Clara manda esses dados só para a Pluggy.";
+    return "Conferido. Salvo no cofre do sistema, só neste computador. O Monevo manda esses dados só para a Pluggy.";
   }
   if (access.source === "desktop") {
-    return "Conferido. Este computador não ofereceu cofre, então o arquivo ficou na pasta do app. A Clara manda esses dados só para a Pluggy.";
+    return "Conferido. Este computador não ofereceu cofre, então o arquivo ficou na pasta do app. O Monevo manda esses dados só para a Pluggy.";
   }
   if (access.source === "file") {
-    return "Conferido. Salvo na pasta data deste computador. A Clara manda esses dados só para a Pluggy.";
+    return "Conferido. Salvo na pasta data deste computador. O Monevo manda esses dados só para a Pluggy.";
   }
   if (access.source === "env") {
-    return "A Clara está usando o .env.local. Colar aqui passa a valer no lugar dele, até você apagar.";
+    return "O Monevo está usando o .env.local. Colar aqui passa a valer no lugar dele, até você apagar.";
   }
   return "";
 }
@@ -284,7 +284,7 @@ export function PluggySetup({
           as="h2"
           icon={ShieldCheck}
           title="Bancos"
-          subtitle="Opcional. A Clara funciona sem a Pluggy."
+          subtitle="Opcional. O Monevo funciona sem a Pluggy."
         />
       }
     >
@@ -414,7 +414,7 @@ export function PluggySetup({
       {access && !canPaste ? (
         <p className="pluggy-lead">
           Neste endereço a tela não grava o Client Secret. No computador que
-          roda a Clara, abra por 127.0.0.1 com o acesso pela rede desligado, ou
+          roda o Monevo, abra por 127.0.0.1 com o acesso pela rede desligado, ou
           use o .env.local.
         </p>
       ) : null}

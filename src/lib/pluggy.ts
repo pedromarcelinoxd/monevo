@@ -168,7 +168,7 @@ export async function pluggyApiKey() {
   const creds = await resolvePluggyCredentials();
   if (!creds) {
     throw new AppError(
-      "A Clara funciona sem a Pluggy. Para sincronizar, cole o Client ID e o Client Secret em Contas, no botão Pluggy.",
+      "O Monevo funciona sem a Pluggy. Para sincronizar, cole o Client ID e o Client Secret em Contas, no botão Pluggy.",
       503,
     );
   }

@@ -311,7 +311,7 @@ export function wantsRecurrings(message: string) {
 
 export function wantsCategorySpend(message: string) {
   return (
-    /\bonde\s+(mais\s+)?(gastei|gasta|foi\s+o\s+dinheiro)\b/i.test(message) ||
+    /\bonde\s+(?:eu\s+)?(mais\s+)?(gastei|gasto|gasta|gastando|foi\s+o\s+dinheiro)\b/i.test(message) ||
     /\b(gasto|gastos|despesa|despesas)\s+por\s+categoria\b/i.test(message) ||
     /\b(distribui[cç][aã]o|ranking)\s+(de\s+)?(gastos?|despesas?|categorias?)\b/i.test(
       message,

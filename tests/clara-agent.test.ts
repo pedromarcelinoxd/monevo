@@ -271,7 +271,7 @@ test("mock recusa exclusão", () => {
     data: fixtureAccounts,
     currentView: "clara",
   });
-  assert.match(result.reply, /não faço sozinha/i);
+  assert.match(result.reply, /não faço sozinho/i);
   assert.equal(result.view, undefined);
   assert.equal(result.steps, undefined);
 });
@@ -606,7 +606,7 @@ test("resolve mês passado e este mês para insights", async () => {
   assert.equal(card?.sharePercent, 82.2);
 });
 
-test("composer da Clara é localizável e preenchível pelo createAgent", async () => {
+test("composer do Niko é localizável e preenchível pelo createAgent", async () => {
   const dom = new JSDOM(
     "<!doctype html><html lang='pt-BR'><head></head><body></body></html>",
     { url: "http://localhost", pretendToBeVisual: true },
@@ -704,7 +704,7 @@ test("composer da Clara é localizável e preenchível pelo createAgent", async 
     const entries = agent
       .snapshot()
       .filter((entry) => !entry.offPage && entry.component !== "more");
-    for (const label of ["Mensagem para a Clara", "Modo voz"]) {
+    for (const label of ["Mensagem para o Niko", "Modo voz"]) {
       assert.ok(
         entries.some((entry) => entry.label === label),
         `${label} ausente: ${JSON.stringify(entries.map((entry) => entry.label))}`,
@@ -714,7 +714,7 @@ test("composer da Clara é localizável e preenchível pelo createAgent", async 
       const result = await agent.act({
         steps: [
           {
-            ref: "Mensagem para a Clara",
+            ref: "Mensagem para o Niko",
             action: "setValue",
             args: ["quanto tenho?"],
           },

@@ -25,6 +25,24 @@ export const CLARA_HELP_PROMPTS: ClaraHelpPrompt[] = [
     detail: "Saldo de hoje mais as entradas e menos as contas até lá.",
   },
   {
+    id: "spent",
+    label: "Quanto gastei",
+    prompt: "Quanto gastei com mercado semana passada?",
+    detail: "Por categoria ou loja, em qualquer período: ontem, esse mês, novembro.",
+  },
+  {
+    id: "bills-due",
+    label: "O que vence",
+    prompt: "O que vence essa semana?",
+    detail: "Também aceita “amanhã”, “até sexta” e “semana que vem”.",
+  },
+  {
+    id: "afford",
+    label: "Dá pra comprar?",
+    prompt: "Posso comprar um tênis de 300 no sábado?",
+    detail: "Compara com o limite do mês e o saldo depois das contas.",
+  },
+  {
     id: "spend-until",
     label: "Quanto cabe até um dia",
     prompt: "Quanto posso gastar até sábado?",
@@ -88,7 +106,7 @@ export const CLARA_HELP_PROMPTS: ClaraHelpPrompt[] = [
     id: "undo",
     label: "Desfazer",
     prompt: "Desfazer",
-    detail: "Desfaz a última ação que a Clara fez.",
+    detail: "Desfaz a última ação que o Niko fez.",
   },
   {
     id: "clear-chat",

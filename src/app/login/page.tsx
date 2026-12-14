@@ -1,4 +1,4 @@
-import { ClaraMark } from "@/components/clara-mark";
+import { MonevoMark } from "@/components/monevo-mark";
 import { safeNext } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export default async function LoginPage({
     <main className="monevo-login">
       <form className="monevo-login-card" method="post" action="/api/login">
         <div className="monevo-login-brand">
-          <ClaraMark className="brand-mark" />
+          <MonevoMark className="brand-mark" />
           <span className="brand-type monevo-wordmark">monevo</span>
         </div>
         <h1>Entrar</h1>

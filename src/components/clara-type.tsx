@@ -1,11 +1,8 @@
+/** Nome do assistente (Niko) no topo do chat, no mesmo estilo do "monevo". */
 export function ClaraType({ className }: { className?: string }) {
   return (
-    <img
-      src="/clara-type.svg"
-      alt=""
-      className={className}
-      aria-hidden="true"
-      draggable={false}
-    />
+    <span className={`${className ?? ""} niko-wordmark`} aria-hidden="true">
+      niko
+    </span>
   );
 }

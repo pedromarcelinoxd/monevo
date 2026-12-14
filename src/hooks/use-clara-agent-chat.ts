@@ -31,7 +31,7 @@ function focusClaraPipComposer() {
   if (typeof document === "undefined") return;
   if (getClaraAgentStore().presentation !== "float") return;
   const pip = document.querySelector(
-    ".clara-agent-float textarea[aria-label='Mensagem para a Clara']",
+    ".clara-agent-float textarea[aria-label='Mensagem para o Niko']",
   );
   if (pip instanceof HTMLTextAreaElement) {
     pip.focus({ preventScroll: true });

@@ -30,7 +30,7 @@ const INCOME_VERB =
 const QUESTION_START =
   /^(quanto|qual|quais|onde|quando|como|por que|porque|sera|será)\b/;
 
-const WEEKDAYS: Record<string, number> = {
+export const WEEKDAYS: Record<string, number> = {
   domingo: 0,
   segunda: 1,
   "segunda-feira": 1,
@@ -46,7 +46,7 @@ const WEEKDAYS: Record<string, number> = {
 };
 
 /** Palavra do texto → categorias candidatas, na ordem de preferência. */
-const KEYWORD_CATEGORIES: [RegExp, string[]][] = [
+export const KEYWORD_CATEGORIES: [RegExp, string[]][] = [
   [/\b(mercado|supermercado|feira|hortifruti|acougue|atacadao|assai|padaria|sacolao)\b/, ["Alimentação", "Mercado"]],
   [/\b(restaurante|lanche|lanchonete|almoco|janta|jantar|pizza|hamburguer|ifood|bar|cafe|cafeteria|sorvete|delivery)\b/, ["Restaurantes", "Alimentação"]],
   [/\b(uber|99|taxi|onibus|metro|gasolina|combustivel|posto|estacionamento|pedagio|passagem)\b/, ["Transporte"]],
@@ -64,13 +64,13 @@ const KEYWORD_CATEGORIES: [RegExp, string[]][] = [
 ];
 
 const FILLER =
-  /\b(clara|eu|hoje|ontem|anteontem|agora|agorinha|la|aqui|um|uma|uns|umas|reais|real|conto|contos|pila|pilas|so|só|mais ou menos|tipo)\b/g;
+  /\b(clara|niko|eu|hoje|ontem|anteontem|agora|agorinha|la|aqui|um|uma|uns|umas|reais|real|conto|contos|pila|pilas|so|só|mais ou menos|tipo)\b/g;
 const PAYMENT_WORDS =
   /\b(?:no|na|pelo|pela|com|em|via)\s+(?:pix|cartao|cartão|credito|crédito|debito|débito|dinheiro|especie|espécie|dinheiro vivo)\b/g;
 const LEADING_PREP =
   /^(?:(?:no|na|nos|nas|em|com|de|do|da|dos|das|pro|pra|para|pela|pelo|o|a|os|as)\s+)+/;
 
-function plusDays(iso: string, days: number) {
+export function plusDays(iso: string, days: number) {
   const date = new Date(`${iso}T12:00:00`);
   date.setDate(date.getDate() + days);
   return localDate(date);
@@ -126,7 +126,7 @@ function parsePastDate(text: string, today: string) {
   return today;
 }
 
-function titleCase(value: string) {
+export function titleCase(value: string) {
   const trimmed = value.trim();
   return trimmed ? trimmed.charAt(0).toLocaleUpperCase("pt-BR") + trimmed.slice(1) : trimmed;
 }
@@ -134,7 +134,7 @@ function titleCase(value: string) {
 /** Descrição: o que sobra depois de tirar verbo, valor, data e forma de pagamento. */
 function describe(original: string, amountRaw: string, kind: QuickEntry["kind"]) {
   let text = original
-    .replace(/^\s*clara[,:!]?\s*/i, "")
+    .replace(/^\s*(?:clara|niko)[,:!]?\s*/i, "")
     .replace(amountRaw, " ")
     .replace(/[?!.]+$/g, "");
   let plain = normalizeText(text);
@@ -209,7 +209,7 @@ export function parseQuickEntry(
   today = localDate(),
 ): QuickEntry | null {
   const original = message.trim();
-  const text = normalizeText(original).replace(/^\s*clara[,:!]?\s*/, "");
+  const text = normalizeText(original).replace(/^\s*(?:clara|niko)[,:!]?\s*/, "");
   if (!text || text.includes("?") || QUESTION_START.test(text)) return null;
   const expense = EXPENSE_VERB.test(text);
   const income = !expense && INCOME_VERB.test(text);
@@ -326,15 +326,120 @@ export function parseBalanceOn(
   return parseTargetDate(text, today);
 }
 
-function nextMonth(month: string) {
+export function nextMonth(month: string) {
   const [y, m] = month.split("-").map(Number);
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 }
 
-function dayDiff(a: string, b: string) {
+export function dayDiff(a: string, b: string) {
   return Math.round(
     (new Date(`${b}T12:00:00`).getTime() - new Date(`${a}T12:00:00`).getTime()) / 86_400_000,
   );
+}
+
+/* ---------- Movimentos previstos e folga até uma data ---------- */
+
+export type UpcomingMove = {
+  description: string;
+  amount: number;
+  kind: "income" | "expense";
+  date: string;
+  late: boolean;
+};
+
+/**
+ * Lançamentos pendentes (fora do cartão) e recorrentes que ainda não viraram
+ * lançamento, até `to`. Com `includeLate`, entram também os atrasados.
+ */
+export function upcomingMoves(
+  data: FinanceData,
+  to: string,
+  today = localDate(),
+  { from = today, includeLate = true }: { from?: string; includeLate?: boolean } = {},
+): UpcomingMove[] {
+  const creditIds = new Set(
+    data.accounts.filter((a) => a.type === "CREDIT").map((a) => a.id),
+  );
+  const moves: UpcomingMove[] = [];
+  for (const t of data.transactions) {
+    if (t.status !== "pending" || (t.kind !== "income" && t.kind !== "expense"))
+      continue;
+    if (t.accountId && creditIds.has(t.accountId)) continue;
+    if (t.date > to) continue;
+    const late = t.date < today;
+    if (late ? !includeLate : t.date < from) continue;
+    moves.push({ description: t.description, amount: t.amount, kind: t.kind, date: t.date, late });
+  }
+  // Recorrentes (salário, aluguel...) que ainda não viraram lançamento.
+  for (let month = from.slice(0, 7); month <= to.slice(0, 7); month = nextMonth(month)) {
+    for (const kind of ["income", "expense"] as const) {
+      const cycle = recurringCycle(data, month, kind);
+      for (const row of [...cycle.fixed, ...cycle.installments]) {
+        if (
+          row.transactionId ||
+          row.status === "paid" ||
+          row.date < from ||
+          row.date < today ||
+          row.date > to ||
+          (row.accountId && creditIds.has(row.accountId))
+        )
+          continue;
+        moves.push({ description: row.description, amount: row.amount, kind, date: row.date, late: false });
+      }
+    }
+  }
+  return moves.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export type SpendRoom = {
+  /** Cabe gastar sem estourar o limite do mês nem ficar no vermelho. */
+  free: number;
+  /** Saldo em conta hoje. */
+  inAccount: number;
+  /** Contas (saídas pendentes) de hoje até a data. */
+  bills: number;
+  /** Entradas previstas de hoje até a data. */
+  incoming: number;
+  /** Saldo na data, depois das contas e entradas. */
+  afterBills: number;
+  days: number;
+  sameMonth: boolean;
+  limitSet: boolean;
+  remaining: number;
+  monthLabel: string;
+};
+
+export function spendRoom(data: FinanceData, date: string, today = localDate()): SpendRoom {
+  const pace = paceInsight(data, today.slice(0, 7));
+  const days = Math.max(1, dayDiff(today, date) + 1);
+  const sameMonth = date.slice(0, 7) === today.slice(0, 7);
+  // Contas atrasadas também saem da conta: entram na folga.
+  const moves = upcomingMoves(data, date, today);
+  const bills = moves.filter((m) => m.kind === "expense").reduce((s, m) => s + m.amount, 0);
+  const incoming = moves.filter((m) => m.kind === "income").reduce((s, m) => s + m.amount, 0);
+  const inAccount = cashBalance(data, today);
+  const afterBills = inAccount + incoming - bills;
+  let free = Math.max(0, afterBills);
+  if (!pace.empty) {
+    const budgetDays = sameMonth ? days : Math.max(1, pace.daysLeft);
+    const byLimit = Math.max(
+      0,
+      Math.min(pace.remaining, pace.dailyAllowance * budgetDays) - bills,
+    );
+    free = Math.min(byLimit, free);
+  }
+  return {
+    free,
+    inAccount,
+    bills,
+    incoming,
+    afterBills,
+    days,
+    sameMonth,
+    limitSet: !pace.empty,
+    remaining: pace.remaining,
+    monthLabel: pace.monthLabel,
+  };
 }
 
 export function spendUntilReply(
@@ -342,57 +447,43 @@ export function spendUntilReply(
   target: SpendUntil,
   today = localDate(),
 ) {
-  const pace = paceInsight(data, today.slice(0, 7));
-  const days = Math.max(1, dayDiff(today, target.date) + 1);
-  const sameMonth = target.date.slice(0, 7) === today.slice(0, 7);
-  const creditIds = new Set(
-    data.accounts.filter((a) => a.type === "CREDIT").map((a) => a.id),
-  );
-  const bills = data.transactions
-    .filter(
-      (t) =>
-        t.kind === "expense" &&
-        t.status === "pending" &&
-        t.date >= today &&
-        t.date <= target.date &&
-        (!t.accountId || !creditIds.has(t.accountId)),
-    )
-    .reduce((sum, t) => sum + t.amount, 0);
-  const inAccount = cashBalance(data, today);
-  const afterBills = inAccount - bills;
+  const room = spendRoom(data, target.date, today);
   const place = target.place ? ` no ${target.place}` : "";
   const billsNote =
-    bills > 0
-      ? `Até lá vencem ${money(bills)} de contas.`
+    room.bills > 0
+      ? `Até lá vencem ${money(room.bills)} de contas.`
       : "Não tem conta vencendo até lá.";
   const accountNote =
-    afterBills > 0
-      ? `Em conta você tem ${money(inAccount)}; tirando as contas, sobram ${money(afterBills)}. Esse é o máximo sem ficar no vermelho.`
-      : `Em conta você tem ${money(inAccount)}, que não cobre as contas até lá: faltam ${money(-afterBills)}.`;
+    room.afterBills > 0
+      ? `Em conta você tem ${money(room.inAccount)}; tirando as contas, sobram ${money(room.afterBills)}. Esse é o máximo sem ficar no vermelho.`
+      : `Em conta você tem ${money(room.inAccount)}, que não cobre as contas até lá: faltam ${money(-room.afterBills)}.`;
 
-  if (pace.empty)
+  if (!room.limitSet)
     return `Até ${target.label}: ${billsNote} ${accountNote} Defina o limite do mês na Visão geral pra eu te dizer quanto dá pra gastar sem apertar.`;
 
-  const budgetDays = sameMonth ? days : Math.max(1, pace.daysLeft);
-  const byLimit = Math.max(
-    0,
-    Math.min(pace.remaining, pace.dailyAllowance * budgetDays) - bills,
-  );
-  const free = Math.min(byLimit, Math.max(0, afterBills));
   const limitNote =
-    pace.remaining > 0
-      ? `Do limite de ${pace.monthLabel} ainda restam ${money(pace.remaining)}.`
-      : `O limite de ${pace.monthLabel} já passou ${money(-pace.remaining)}.`;
-  const monthNote = sameMonth
+    room.remaining > 0
+      ? `Do limite de ${room.monthLabel} ainda restam ${money(room.remaining)}.`
+      : `O limite de ${room.monthLabel} já passou ${money(-room.remaining)}.`;
+  const monthNote = room.sameMonth
     ? ""
     : " Contei só o que sobra deste mês, porque o limite do próximo ainda não começou.";
 
-  if (free > 0) {
+  if (room.free > 0) {
     const perDay =
-      days > 1 ? ` Isso dá uns ${money(Math.round(free / days))} por dia.` : "";
-    return `Até ${target.label} você pode gastar uns ${money(free)}${place} sem estourar o mês.${perDay} ${limitNote} ${billsNote}${monthNote}`;
+      room.days > 1 ? ` Isso dá uns ${money(Math.round(room.free / room.days))} por dia.` : "";
+    return `Até ${target.label} você pode gastar uns ${money(room.free)}${place} sem estourar o mês.${perDay} ${limitNote} ${billsNote}${monthNote}`;
   }
   return `Pelo limite do mês, até ${target.label} o ideal é gastar ${money(0)}${place}, meu bem. ${limitNote} ${billsNote} ${accountNote}`;
+}
+
+/** "o dia 18" → "No dia 18"; "a sexta" → "Na sexta"; "amanhã" → "Amanhã". */
+export function whenLabel(label: string) {
+  return /^o /.test(label)
+    ? `No ${label.slice(2)}`
+    : /^a /.test(label)
+      ? `Na ${label.slice(2)}`
+      : titleCase(label);
 }
 
 export function balanceOnReply(
@@ -403,54 +494,17 @@ export function balanceOnReply(
   const now = cashBalance(data, today);
   if (target.date <= today)
     return `Hoje você tem ${money(now)} em conta, meu bem.`;
-  const creditIds = new Set(
-    data.accounts.filter((a) => a.type === "CREDIT").map((a) => a.id),
-  );
-  const pending: { description: string; amount: number; kind: string; date: string }[] =
-    data.transactions.filter(
-      (t) =>
-        t.status === "pending" &&
-        t.date <= target.date &&
-        (t.kind === "income" || t.kind === "expense") &&
-        (!t.accountId || !creditIds.has(t.accountId)),
-    );
-  // Recorrentes (salário, aluguel...) que ainda não viraram lançamento.
-  for (
-    let month = today.slice(0, 7);
-    month <= target.date.slice(0, 7);
-    month = nextMonth(month)
-  ) {
-    for (const kind of ["income", "expense"] as const) {
-      const cycle = recurringCycle(data, month, kind);
-      for (const row of [...cycle.fixed, ...cycle.installments]) {
-        if (
-          row.transactionId ||
-          row.status === "paid" ||
-          row.date < today ||
-          row.date > target.date ||
-          (row.accountId && creditIds.has(row.accountId))
-        )
-          continue;
-        pending.push(row);
-      }
-    }
-  }
+  const pending = upcomingMoves(data, target.date, today);
   const incoming = pending
     .filter((t) => t.kind === "income")
     .reduce((sum, t) => sum + t.amount, 0);
   const bills = pending.filter((t) => t.kind === "expense");
   const outgoing = bills.reduce((sum, t) => sum + t.amount, 0);
-  const late = bills
-    .filter((t) => t.date < today)
-    .reduce((sum, t) => sum + t.amount, 0);
+  const late = bills.filter((t) => t.late).reduce((sum, t) => sum + t.amount, 0);
   const projected = now + incoming - outgoing;
   const biggest = [...bills].sort((a, b) => b.amount - a.amount)[0];
 
-  const when = /^o /.test(target.label)
-    ? `No ${target.label.slice(2)}`
-    : /^a /.test(target.label)
-      ? `Na ${target.label.slice(2)}`
-      : titleCase(target.label);
+  const when = whenLabel(target.label);
   const head =
     projected >= 0
       ? `${when} você deve ter uns ${money(projected)} em conta, meu bem.`

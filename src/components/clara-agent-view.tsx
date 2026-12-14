@@ -256,7 +256,7 @@ export function ClaraAgentView({
           <div className="clara-agent-composer-outer">
             <div className="clara-agent-composer-inner">
               <Textarea
-                aria-label="Mensagem para a Clara"
+                aria-label="Mensagem para o Niko"
                 className="clara-agent-composer-input"
                 value={draft}
                 rows={1}
