@@ -45,6 +45,8 @@ import {
   type ClaraAgentCard,
 } from "@/lib/clara-agent-insights";
 import {
+  balanceOnReply,
+  parseBalanceOn,
   parseQuickEntry,
   parseSpendUntil,
   quickEntryReply,
@@ -478,7 +480,9 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
   }
 
   const followUp = VAGUE_FOLLOW_UP.test(text)
-    ? [...(input.history ?? [])].reverse().find((previous) => parseSpendUntil(previous))
+    ? [...(input.history ?? [])]
+        .reverse()
+        .find((previous) => parseSpendUntil(previous) || parseBalanceOn(previous))
     : undefined;
   if (VAGUE_FOLLOW_UP.test(text) && !followUp) {
     const card = paceInsight(input.data, resolveMonthFromMessage(text));
@@ -488,6 +492,14 @@ export function planClaraReply(input: ClaraMockInput): ClaraMockResult {
       suggestions: [SUGGEST_SUMMARY, SUGGEST_PENDING],
     };
   }
+  const balanceOn = parseBalanceOn(followUp ?? text);
+  if (balanceOn) {
+    return {
+      reply: balanceOnReply(input.data, balanceOn),
+      suggestions: [SUGGEST_PENDING, SUGGEST_PACE, SUGGEST_BALANCES],
+    };
+  }
+
   const spendUntil = parseSpendUntil(followUp ?? text);
   if (spendUntil) {
     return {

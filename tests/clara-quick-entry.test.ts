@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  balanceOnReply,
   parseAmount,
+  parseBalanceOn,
   parseQuickEntry,
   parseSpendUntil,
   spendUntilReply,
@@ -133,4 +135,32 @@ test("\"qual valor?\" repete a pergunta anterior com números", () => {
   });
   assert.match(result.reply, /^Até o sábado/);
   assert.match(result.reply, /R\$/);
+});
+
+test("entende pedidos de saldo numa data", () => {
+  assert.equal(parseBalanceOn("qual o saldo eu vou ter no dia 18", TODAY)?.date, "2026-12-18");
+  assert.equal(parseBalanceOn("quanto vai sobrar no fim do mês?", TODAY)?.date, "2026-12-31");
+  assert.equal(parseBalanceOn("saldo em 05/01", TODAY)?.date, "2027-01-05");
+  assert.equal(parseBalanceOn("quanto vou ter na sexta?", TODAY)?.date, "2026-12-18");
+  assert.equal(parseBalanceOn("qual o saldo do nubank?", TODAY), null);
+  assert.equal(parseBalanceOn("quanto posso gastar até sábado?", TODAY), null);
+});
+
+test("saldo previsto soma entradas e tira contas pendentes até a data", () => {
+  const withBills = {
+    ...data,
+    transactions: [
+      { id: "b1", description: "Luz", amount: 15000, kind: "expense", date: "2026-12-16", status: "pending", category: "Contas da casa", accountId: null, source: "manual", currency: "BRL", installmentNumber: null, installmentTotal: null },
+      { id: "b2", description: "Aluguel", amount: 100000, kind: "expense", date: "2026-12-25", status: "pending", category: "Contas da casa", accountId: null, source: "manual", currency: "BRL", installmentNumber: null, installmentTotal: null },
+      { id: "i1", description: "Freela", amount: 50000, kind: "income", date: "2026-12-17", status: "pending", category: "Freelance", accountId: null, source: "manual", currency: "BRL", installmentNumber: null, installmentTotal: null },
+    ],
+  } as unknown as FinanceData;
+  const reply = balanceOnReply(withBills, { date: "2026-12-18", label: "o dia 18" }, TODAY);
+  assert.match(reply, /^No dia 18 você deve ter uns R\$\s350,00 em conta/);
+  assert.match(reply, /entram R\$\s500,00/);
+  assert.match(reply, /Saem R\$\s150,00 de 1 conta, a maior é Luz/);
+  assert.doesNotMatch(reply, /Aluguel/);
+  assert.doesNotMatch(reply, /—/);
+  const viaChat = planClaraReply({ message: "qual o saldo eu vou ter no dia 18", data: withBills, currentView: "clara" });
+  assert.match(viaChat.reply, /^No dia 18/);
 });

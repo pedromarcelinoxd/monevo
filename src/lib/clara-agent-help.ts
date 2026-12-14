@@ -19,6 +19,12 @@ export const CLARA_HELP_PROMPTS: ClaraHelpPrompt[] = [
     detail: "Também aceita “recebi 500 de freela”, “ontem” e “em dinheiro”.",
   },
   {
+    id: "balance-on",
+    label: "Saldo numa data",
+    prompt: "Qual o saldo que vou ter no dia 18?",
+    detail: "Saldo de hoje mais as entradas e menos as contas até lá.",
+  },
+  {
     id: "spend-until",
     label: "Quanto cabe até um dia",
     prompt: "Quanto posso gastar até sábado?",

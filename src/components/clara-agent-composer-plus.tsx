@@ -32,6 +32,7 @@ const MENU_META: Record<
   { icon: Icon; description: string }
 > = {
   "add-entry": { icon: Plus, description: "Gastei 20 no mercado" },
+  "balance-on": { icon: Wallet, description: "Saldo previsto no dia 18" },
   "spend-until": { icon: Gauge, description: "Quanto cabe até sábado" },
   balances: { icon: Wallet, description: "Saldos por conta" },
   worth: { icon: ChartLineUp, description: "Contas + investimentos" },

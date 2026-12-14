@@ -3,6 +3,7 @@ import { categoryFits, categoryKinds } from "@/lib/category-kind";
 import { paceInsight } from "@/lib/clara-agent-insights";
 import { localDate, money } from "@/lib/format";
 import { cashBalance } from "@/lib/monevo";
+import { recurringCycle } from "@/lib/recurring";
 import type { FinanceData } from "@/lib/types";
 
 /**
@@ -249,41 +250,85 @@ export function quickEntryReply(entry: QuickEntry, today = localDate()) {
 export type SpendUntil = { date: string; label: string; place: string | null };
 
 /** "quanto posso gastar no sábado no shopping?" → sábado. null sem dia. */
+/** Data citada na frase: amanhã, fim de semana, fim do mês, dia 18, 18/12, sábado. */
+export function parseTargetDate(
+  text: string,
+  today = localDate(),
+): { date: string; label: string } | null {
+  const [y, m] = today.split("-").map(Number);
+  if (/\bdepois de amanha\b/.test(text))
+    return { date: plusDays(today, 2), label: "depois de amanhã" };
+  if (/\bamanha\b/.test(text)) return { date: plusDays(today, 1), label: "amanhã" };
+  if (/\b(?:fim|final)\s+do\s+mes\b/.test(text))
+    return { date: localDate(new Date(y, m, 0, 12)), label: "o fim do mês" };
+  if (/\bfim de semana\b|\bfds\b/.test(text)) {
+    const current = new Date(`${today}T12:00:00`).getDay();
+    return { date: plusDays(today, (7 - current) % 7), label: "o fim de semana" };
+  }
+  const slash = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+  const day = text.match(/\bdia\s+(\d{1,2})\b/);
+  if (slash || day) {
+    const n = Number((slash ?? day)![1]);
+    if (n < 1 || n > 31) return null;
+    let target: Date;
+    if (slash) {
+      const month = Number(slash[2]);
+      const year = slash[3] ? Number(slash[3].length === 2 ? `20${slash[3]}` : slash[3]) : y;
+      target = new Date(year, month - 1, n, 12);
+      if (!slash[3] && localDate(target) < today) target = new Date(year + 1, month - 1, n, 12);
+    } else {
+      target = new Date(y, m - 1, n, 12);
+      if (localDate(target) < today) target = new Date(y, m, n, 12);
+    }
+    const date = localDate(target);
+    const label =
+      date.slice(0, 7) === today.slice(0, 7)
+        ? `o dia ${n}`
+        : `o dia ${date.split("-").reverse().slice(0, 2).join("/")}`;
+    return { date, label };
+  }
+  for (const [name, weekday] of Object.entries(WEEKDAYS)) {
+    if (!new RegExp(`\\b${name}\\b`).test(text)) continue;
+    const current = new Date(`${today}T12:00:00`).getDay();
+    return {
+      date: plusDays(today, (weekday - current + 7) % 7),
+      label:
+        weekday === 6 || weekday === 0
+          ? `o ${name === "sabado" ? "sábado" : name}`
+          : `a ${name.replace("terca", "terça")}`,
+    };
+  }
+  return null;
+}
+
 export function parseSpendUntil(message: string, today = localDate()): SpendUntil | null {
   const text = normalizeText(message);
   if (!/\b(posso|da pra|da para|consigo|pode|devo)\s+(gastar|torrar|usar)\b|\bquanto\s+(?:eu\s+)?(?:posso|da|consigo)\b/.test(text))
     return null;
-  let date: string | null = null;
-  let label = "";
-  if (/\bamanha\b/.test(text)) {
-    date = plusDays(today, 1);
-    label = "amanhã";
-  } else if (/\bfim de semana\b|\bfds\b/.test(text)) {
-    const current = new Date(`${today}T12:00:00`).getDay();
-    date = plusDays(today, (7 - current) % 7);
-    label = "o fim de semana";
-  } else {
-    const day = text.match(/\b(?:ate o |ate |no )?dia\s+(\d{1,2})\b/);
-    if (day) {
-      const n = Number(day[1]);
-      const [y, m] = today.split("-").map(Number);
-      let target = new Date(y, m - 1, n, 12);
-      if (localDate(target) < today) target = new Date(y, m, n, 12);
-      date = localDate(target);
-      label = `o dia ${n}`;
-    } else {
-      for (const [name, weekday] of Object.entries(WEEKDAYS)) {
-        if (!new RegExp(`\\b${name}\\b`).test(text)) continue;
-        const current = new Date(`${today}T12:00:00`).getDay();
-        date = plusDays(today, (weekday - current + 7) % 7);
-        label = weekday === 6 || weekday === 0 ? `o ${name === "sabado" ? "sábado" : name}` : `a ${name.replace("terca", "terça")}`;
-        break;
-      }
-    }
-  }
-  if (!date) return null;
+  const target = parseTargetDate(text, today);
+  if (!target) return null;
   const placeMatch = text.match(/\b(?:no|na|em)\s+(shopping|mercado|feira|restaurante|bar|cinema|show|praia|viagem|loja|farmacia|posto|balada|parque|festa)\b/);
-  return { date, label, place: placeMatch?.[1] ?? null };
+  return { ...target, place: placeMatch?.[1] ?? null };
+}
+
+/* ---------- Saldo previsto numa data ---------- */
+
+/** "qual o saldo eu vou ter no dia 18", "quanto vai sobrar no fim do mês". */
+export function parseBalanceOn(
+  message: string,
+  today = localDate(),
+): { date: string; label: string } | null {
+  const text = normalizeText(message);
+  if (
+    !/\bsaldo\b|\bquanto\s+(?:de\s+dinheiro\s+)?(?:eu\s+)?(?:vou|vai|irei|iria)\s+(?:ter|sobrar|ficar)|\bquanto\s+(?:vai\s+)?sobra(?:r)?\b|\bterei\b|\bvou\s+ter\s+quanto\b|\bvai\s+sobrar\b/.test(text)
+  )
+    return null;
+  return parseTargetDate(text, today);
+}
+
+function nextMonth(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 }
 
 function dayDiff(a: string, b: string) {
@@ -348,4 +393,80 @@ export function spendUntilReply(
     return `Até ${target.label} você pode gastar uns ${money(free)}${place} sem estourar o mês.${perDay} ${limitNote} ${billsNote}${monthNote}`;
   }
   return `Pelo limite do mês, até ${target.label} o ideal é gastar ${money(0)}${place}, meu bem. ${limitNote} ${billsNote} ${accountNote}`;
+}
+
+export function balanceOnReply(
+  data: FinanceData,
+  target: { date: string; label: string },
+  today = localDate(),
+) {
+  const now = cashBalance(data, today);
+  if (target.date <= today)
+    return `Hoje você tem ${money(now)} em conta, meu bem.`;
+  const creditIds = new Set(
+    data.accounts.filter((a) => a.type === "CREDIT").map((a) => a.id),
+  );
+  const pending: { description: string; amount: number; kind: string; date: string }[] =
+    data.transactions.filter(
+      (t) =>
+        t.status === "pending" &&
+        t.date <= target.date &&
+        (t.kind === "income" || t.kind === "expense") &&
+        (!t.accountId || !creditIds.has(t.accountId)),
+    );
+  // Recorrentes (salário, aluguel...) que ainda não viraram lançamento.
+  for (
+    let month = today.slice(0, 7);
+    month <= target.date.slice(0, 7);
+    month = nextMonth(month)
+  ) {
+    for (const kind of ["income", "expense"] as const) {
+      const cycle = recurringCycle(data, month, kind);
+      for (const row of [...cycle.fixed, ...cycle.installments]) {
+        if (
+          row.transactionId ||
+          row.status === "paid" ||
+          row.date < today ||
+          row.date > target.date ||
+          (row.accountId && creditIds.has(row.accountId))
+        )
+          continue;
+        pending.push(row);
+      }
+    }
+  }
+  const incoming = pending
+    .filter((t) => t.kind === "income")
+    .reduce((sum, t) => sum + t.amount, 0);
+  const bills = pending.filter((t) => t.kind === "expense");
+  const outgoing = bills.reduce((sum, t) => sum + t.amount, 0);
+  const late = bills
+    .filter((t) => t.date < today)
+    .reduce((sum, t) => sum + t.amount, 0);
+  const projected = now + incoming - outgoing;
+  const biggest = [...bills].sort((a, b) => b.amount - a.amount)[0];
+
+  const when = /^o /.test(target.label)
+    ? `No ${target.label.slice(2)}`
+    : /^a /.test(target.label)
+      ? `Na ${target.label.slice(2)}`
+      : titleCase(target.label);
+  const head =
+    projected >= 0
+      ? `${when} você deve ter uns ${money(projected)} em conta, meu bem.`
+      : `${when} a conta deve ficar negativa em ${money(-projected)}, meu bem.`;
+  const parts = [`Hoje são ${money(now)}.`];
+  if (incoming > 0) parts.push(`Até lá entram ${money(incoming)}.`);
+  if (outgoing > 0) {
+    const count = bills.length === 1 ? "1 conta" : `${bills.length} contas`;
+    const biggestNote = biggest
+      ? `, a maior é ${biggest.description} (${money(biggest.amount)})`
+      : "";
+    parts.push(`Saem ${money(outgoing)} de ${count}${biggestNote}.`);
+  } else {
+    parts.push("Não tem conta pra pagar até lá.");
+  }
+  if (late > 0) parts.push(`Contei ${money(late)} de contas atrasadas como pagas até lá.`);
+  parts.push("Fora isso, só entra o que você lançar.");
+  return `${head} ${parts.join(" ")}`;
 }
