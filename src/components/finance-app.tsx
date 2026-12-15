@@ -259,6 +259,14 @@ export function FinanceApp() {
   const dark = theme === "dark";
   const setDark = (update: (value: boolean) => boolean) =>
     saveTheme(update(dark) ? "dark" : "light");
+  // Ocultar valores fica salvo no navegador e vale depois de recarregar.
+  const [hiddenPref, saveHiddenPref] = usePreference("monevo-hide-values", "false");
+  const hidden = hiddenPref === "true";
+  // Lê o valor salvo na hora: o atalho de teclado guarda uma versão antiga desta função.
+  const setHidden = (update: (value: boolean) => boolean) =>
+    saveHiddenPref(
+      update(localStorage.getItem("monevo-hide-values") === "true") ? "true" : "false",
+    );
   const [period, setPeriod] = useState<AppPeriod>(() => currentAppPeriod()),
     [monthDirection, setMonthDirection] = useState<1 | -1>(1),
     [category, setCategory] = useState("all"),
@@ -274,7 +282,6 @@ export function FinanceApp() {
   });
   const [categoryRuleCreateKey, setCategoryRuleCreateKey] = useState(0);
   const [sidebar, setSidebar] = useState(false),
-    [hidden, setHidden] = useState(false),
     [syncing, setSyncing] = useState(false),
     [commandOpen, setCommandOpen] = useState(false);
   const [commandMounted, setCommandMounted] = useState(false);
