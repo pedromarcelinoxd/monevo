@@ -6,6 +6,20 @@ Site: [monevo7k.vercel.app](https://monevo7k.vercel.app) (pede senha: os dados s
 
 O projeto está em mudança constante. Começou como o Monevo 2, um app meu para Windows, e hoje roda sobre a base do [Clara Finance](https://github.com/cesaroeduardo/clara-finance), de Eduardo de Cesaro (licença MIT). Muito do código ainda vem de lá e vai sendo reescrito aos poucos.
 
+![Visão geral do Monevo](docs/prints/visao-geral.png)
+
+<sub>Todos os prints usam o modo de demonstração, com dados fictícios.</sub>
+
+| Início | Niko |
+| --- | --- |
+| ![Início](docs/prints/inicio.png) | ![Conversa com o Niko](docs/prints/niko.png) |
+| **Lançamentos** | **Metas** |
+| ![Lançamentos](docs/prints/lancamentos.png) | ![Metas](docs/prints/metas.png) |
+
+| Tema claro | Celular |
+| --- | --- |
+| ![Visão geral no tema claro](docs/prints/visao-geral-claro.png) | <img src="docs/prints/celular-inicio.png" alt="Início no celular" width="280"> |
+
 ## O que tem
 
 **Finanças**
