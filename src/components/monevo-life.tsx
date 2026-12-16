@@ -3,7 +3,7 @@
    Monevo: organização pessoal portada do Monevo 2 para o visual do Clara.
    Início · Agenda · Tarefas · Projetos e áreas · Notas
    ===================================================================== */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   ArrowsClockwise,
@@ -885,8 +885,17 @@ function WeekGrid({
     };
   });
   const all = days.flatMap((x) => [...x.timed, ...x.bands]);
-  const first = Math.min(7, ...all.map((x) => Math.floor(x.start / 60)));
-  const last = Math.min(24, Math.max(22, ...all.map((x) => Math.ceil(x.end / 60))));
+  // O dia inteiro, de 00:00 a 24:00. A grade rola por dentro e abre perto do horário útil.
+  const first = 0;
+  const last = 24;
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const hour = new Date().getHours();
+    const target = hour >= 7 && hour < 18 ? 7 : Math.max(0, hour - 2);
+    el.scrollTop = target * HOUR_PX;
+  }, []);
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
   const nowMinutes = clock.getHours() * 60 + clock.getMinutes();
   const top = (minutes: number) => ((minutes - first * 60) / 60) * HOUR_PX;
@@ -924,8 +933,9 @@ function WeekGrid({
   };
 
   return (
-    <div className="wk" style={{ "--wk-hour": `${HOUR_PX}px` } as React.CSSProperties}>
+    <div ref={scroller} className="wk" style={{ "--wk-hour": `${HOUR_PX}px` } as React.CSSProperties}>
       <div className="wk-inner">
+        <div className="wk-top">
         <div className="wk-row wk-head">
           <span />
           {days.map(({ d, holiday }) => (
@@ -965,6 +975,7 @@ function WeekGrid({
               )}
             </div>
           ))}
+        </div>
         </div>
         <div className="wk-row wk-body" style={{ height: hours.length * HOUR_PX }}>
           <div className="wk-hours" aria-hidden="true">
