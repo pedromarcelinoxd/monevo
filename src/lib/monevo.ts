@@ -3,6 +3,7 @@
    Monevo 2 (agenda, tarefas, contas a pagar, cofrinhos, orçamento).
    ===================================================================== */
 import { localDate } from "./format";
+import { currentHolidayRegion, isDayOff, type HolidayRegion } from "./holidays";
 import type {
   CalendarEvent,
   FinanceData,
@@ -53,17 +54,44 @@ export const shortDate = (iso: string) =>
   new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
 /* ---------- Agenda ---------- */
-/** O compromisso acontece no dia? (repetição diária, semanal e mensal) */
-export const occursOn = (e: CalendarEvent, d: string) =>
-  d >= e.date &&
-  (d === e.date ||
-    e.repeat === "Diária" ||
-    (e.repeat === "Semanal" && dayDiff(e.date, d) % 7 === 0) ||
-    (e.repeat === "Mensal" && d.slice(8) === e.date.slice(8)));
-export const eventsOn = (events: CalendarEvent[], d: string) =>
+/** O compromisso acontece no dia? Considera repetição, data final e feriados. */
+export function occursOn(e: CalendarEvent, d: string, region: HolidayRegion = currentHolidayRegion()) {
+  if (d < e.date || (e.until && d > e.until)) return false;
+  if (e.skipHolidays && isDayOff(d, region)) return false;
+  const weekday = new Date(d + "T12:00:00").getDay();
+  switch (e.repeat) {
+    case "Diária":
+      return true;
+    case "Dias úteis":
+      return weekday >= 1 && weekday <= 5;
+    case "Semanal":
+      return e.days?.length ? e.days.includes(weekday) : dayDiff(e.date, d) % 7 === 0;
+    case "Mensal":
+      return d.slice(8) === e.date.slice(8);
+    case "Anual":
+      return d.slice(5) === e.date.slice(5);
+    default:
+      return d === e.date;
+  }
+}
+export const eventsOn = (events: CalendarEvent[], d: string, region: HolidayRegion = currentHolidayRegion()) =>
   events
-    .filter((e) => occursOn(e, d))
+    .filter((e) => occursOn(e, d, region))
     .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+
+/** Minutos desde a meia-noite ("08:30" = 510). */
+export const minutesOf = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + (m || 0);
+};
+/** Fim do compromisso em minutos: o informado ou uma hora depois do início. */
+export const eventEnd = (e: CalendarEvent) => {
+  const start = minutesOf(e.time);
+  const end = e.endTime ? minutesOf(e.endTime) : start + 60;
+  return end > start ? end : Math.min(start + 60, 24 * 60);
+};
+export const eventTimeLabel = (e: CalendarEvent) =>
+  e.time ? (e.endTime ? `${e.time} às ${e.endTime}` : e.time) : "Dia todo";
 export const tasksOn = (tasks: Task[], d: string) => tasks.filter((t) => t.due === d);
 
 /* ---------- Contas a pagar e a receber ----------

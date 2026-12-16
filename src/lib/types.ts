@@ -156,14 +156,24 @@ export type Task = {
   done: boolean;
   doneAt: string;
 };
-export type EventRepeat = "Nenhuma" | "Diária" | "Semanal" | "Mensal";
+export type EventRepeat = "Nenhuma" | "Diária" | "Dias úteis" | "Semanal" | "Mensal" | "Anual";
+export type EventType = "Evento" | "Reunião" | "Trabalho" | "Estudo" | "Pessoal";
 export type CalendarEvent = {
   id: string;
   title: string;
-  type: "Evento" | "Reunião";
+  type: EventType;
   date: string;
+  /** Início (HH:MM). Vazio: o dia todo. */
   time: string;
+  /** Fim (HH:MM), opcional. */
+  endTime?: string;
   repeat: EventRepeat;
+  /** Na repetição semanal, os dias (0 = domingo). Vazio: o dia da semana da data. */
+  days?: number[];
+  /** Última data da repetição, opcional. */
+  until?: string;
+  /** Não acontece em feriados (pontos facultativos não contam). */
+  skipHolidays?: boolean;
   notes: string;
 };
 export type Area = { id: string; name: string };

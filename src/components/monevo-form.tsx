@@ -23,7 +23,8 @@ import { formatMoneyInput, parseMoney } from "@/lib/format";
 export type FieldSpec = {
   name: string;
   label: string;
-  type: "text" | "textarea" | "money" | "date" | "time" | "select" | "number";
+  /** "days": dias da semana marcáveis; o valor é a lista "1,2,3" (0 = domingo). */
+  type: "text" | "textarea" | "money" | "date" | "time" | "select" | "number" | "days";
   options?: (string | { value: string; label: string })[];
   required?: boolean;
   /** Dinheiro: aceita zero. */
@@ -37,6 +38,39 @@ export type FieldSpec = {
   check?: (value: string, all: Record<string, string>) => string;
 };
 export type FormValues = Record<string, string | number>;
+
+const WEEKDAY_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const WEEKDAY_LONG = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/** Dias da semana como botões liga e desliga. Guarda a lista num campo escondido. */
+function DaysField({ name, initial }: { name: string; initial: string }) {
+  const [days, setDays] = useState<number[]>(() =>
+    initial
+      .split(",")
+      .filter(Boolean)
+      .map(Number)
+      .filter((n) => n >= 0 && n <= 6),
+  );
+  const toggle = (n: number) =>
+    setDays((current) => (current.includes(n) ? current.filter((d) => d !== n) : [...current, n].sort()));
+  return (
+    <div className="monevo-days" role="group" aria-label="Dias da semana">
+      <input type="hidden" name={name} value={days.join(",")} />
+      {WEEKDAY_SHORT.map((label, n) => (
+        <button
+          key={label}
+          type="button"
+          className={days.includes(n) ? "day-on" : ""}
+          aria-pressed={days.includes(n)}
+          aria-label={WEEKDAY_LONG[n]}
+          onClick={() => toggle(n)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function ItemDialog({
   title,
@@ -117,6 +151,7 @@ export function ItemDialog({
   const control = (f: FieldSpec) => {
     const value = initial[f.name];
     const text = value === undefined || value === null ? "" : String(value);
+    if (f.type === "days") return <DaysField name={f.name} initial={Array.isArray(value) ? value.join(",") : text} />;
     if (f.type === "money")
       return (
         <MoneyInput

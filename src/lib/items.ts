@@ -43,13 +43,22 @@ const schemas: Record<ItemCollection, z.ZodType> = {
   }),
   events: z.object({
     title: z.string().trim().min(1, "Informe o título.").max(200),
-    type: z.enum(["Evento", "Reunião"]).default("Evento"),
+    type: z.enum(["Evento", "Reunião", "Trabalho", "Estudo", "Pessoal"]).default("Evento"),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data."),
     time: z
       .string()
       .regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, "Use o formato HH:MM.")
       .default(""),
-    repeat: z.enum(["Nenhuma", "Diária", "Semanal", "Mensal"]).default("Nenhuma"),
+    endTime: z
+      .string()
+      .regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, "Use o formato HH:MM.")
+      .default(""),
+    repeat: z
+      .enum(["Nenhuma", "Diária", "Dias úteis", "Semanal", "Mensal", "Anual"])
+      .default("Nenhuma"),
+    days: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+    until: day,
+    skipHolidays: z.boolean().default(false),
     notes: text(500),
   }),
   areas: z.object({ name: z.string().trim().min(1).max(80) }),

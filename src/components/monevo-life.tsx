@@ -3,9 +3,10 @@
    Monevo: organização pessoal portada do Monevo 2 para o visual do Clara.
    Início · Agenda · Tarefas · Projetos e áreas · Notas
    ===================================================================== */
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
+  ArrowsClockwise,
   Briefcase,
   CalendarDots,
   CaretLeft,
@@ -38,18 +39,31 @@ import { dateLabel, localDate, money } from "@/lib/format";
 import {
   billsOn,
   billState,
+  eventEnd,
   eventsOn,
+  eventTimeLabel,
   isBill,
   isoWeek,
   itemsOf,
   longDate,
   manualAccounts,
+  minutesOf,
   monthTitle,
   plusDays,
   shortDate,
   tasksOn,
 } from "@/lib/monevo";
 import { allDebts } from "@/lib/debts";
+import {
+  currentHolidayRegion,
+  DEFAULT_HOLIDAY_REGION,
+  HOLIDAY_REGIONS,
+  HOLIDAY_STORAGE_KEY,
+  holidayOn,
+  upcomingHolidays,
+  type HolidayKind,
+  type HolidayRegion,
+} from "@/lib/holidays";
 import type { CalendarEvent, FinanceData, Note, Project, Task } from "@/lib/types";
 import type { Mutate } from "./finance-form";
 
@@ -62,6 +76,54 @@ const QUOTES = [
   "Feito é melhor que perfeito.",
 ];
 const PRIORITY_TONE = { Alta: "negative", Média: "warning", Baixa: "neutral" } as const;
+
+/* ---------- Agenda: opções do compromisso ---------- */
+const EVENT_TYPE_OPTIONS = [
+  { value: "Evento", label: "Compromisso" },
+  { value: "Reunião", label: "Reunião" },
+  { value: "Trabalho", label: "Trabalho" },
+  { value: "Estudo", label: "Estudo" },
+  { value: "Pessoal", label: "Pessoal" },
+];
+const typeLabel = (type: string) => EVENT_TYPE_OPTIONS.find((o) => o.value === type)?.label ?? type;
+const REPEAT_OPTIONS = [
+  { value: "Nenhuma", label: "Não repete" },
+  { value: "Diária", label: "Todo dia" },
+  { value: "Dias úteis", label: "Dias úteis (seg a sex)" },
+  { value: "Semanal", label: "Toda semana" },
+  { value: "Mensal", label: "Todo mês" },
+  { value: "Anual", label: "Todo ano" },
+];
+const HOLIDAY_OPTIONS = [
+  { value: "acontece", label: "Acontece normalmente" },
+  { value: "pula", label: "Não acontece em feriado" },
+];
+const HOLIDAY_KIND_LABEL: Record<HolidayKind, string> = {
+  nacional: "Nacional",
+  estadual: "Estadual",
+  municipal: "Municipal",
+  facultativo: "Ponto facultativo",
+};
+const WEEKDAY_NAMES = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+/** Expediente comum: segunda a sexta, das 8h às 17h, sem feriados. Ajustável no formulário. */
+const WORK_PRESET: Partial<CalendarEvent> = {
+  title: "Trabalho",
+  type: "Trabalho",
+  repeat: "Semanal",
+  days: [1, 2, 3, 4, 5],
+  time: "08:00",
+  endTime: "17:00",
+  skipHolidays: true,
+};
+function repeatLabel(e: CalendarEvent) {
+  if (e.repeat === "Semanal") {
+    const days = e.days?.length ? e.days : [new Date(e.date + "T12:00:00").getDay()];
+    const text = days.join(",") === "1,2,3,4,5" ? "seg a sex" : days.map((d) => WEEKDAY_NAMES[d]).join(", ");
+    return `Toda semana: ${text}`;
+  }
+  const label = REPEAT_OPTIONS.find((o) => o.value === e.repeat)?.label ?? e.repeat;
+  return e.until ? `${label} até ${shortDate(e.until)}` : label;
+}
 
 /* ---------- Formulários compartilhados ---------- */
 export function useLifeForms(data: FinanceData, mutate: Mutate) {
@@ -88,17 +150,49 @@ export function useLifeForms(data: FinanceData, mutate: Mutate) {
   const editEvent = (e?: CalendarEvent, preset: Partial<CalendarEvent> = {}) =>
     setDialog(
       <ItemDialog
-        title={e ? "Editar compromisso" : "Novo compromisso"}
+        title={e ? "Editar compromisso" : preset.type === "Trabalho" ? "Horário de trabalho" : "Novo compromisso"}
+        description={e?.repeat && e.repeat !== "Nenhuma" ? "Mudanças valem para todas as repetições." : undefined}
         fields={[
           { name: "title", label: "Título", type: "text", required: true },
-          { name: "date", label: "Data", type: "date", required: true, half: true },
-          { name: "time", label: "Horário (opcional)", type: "time", half: true },
-          { name: "type", label: "Tipo", type: "select", options: ["Evento", "Reunião"], half: true },
-          { name: "repeat", label: "Repetição", type: "select", options: ["Nenhuma", "Diária", "Semanal", "Mensal"], half: true },
+          { name: "type", label: "Tipo", type: "select", options: EVENT_TYPE_OPTIONS, half: true },
+          { name: "date", label: "Data (ou início da repetição)", type: "date", required: true, half: true },
+          { name: "time", label: "Começa (vazio: dia todo)", type: "time", half: true },
+          {
+            name: "endTime",
+            label: "Termina",
+            type: "time",
+            half: true,
+            check: (value, all) => (value && all.time && value <= all.time ? "O fim precisa ser depois do início." : value && !all.time ? "Informe também o início." : ""),
+          },
+          { name: "repeat", label: "Repetição", type: "select", options: REPEAT_OPTIONS, half: true },
+          { name: "until", label: "Repete até (opcional)", type: "date", half: true },
+          { name: "days", label: "Dias da semana (na repetição semanal)", type: "days" },
+          { name: "skipHolidays", label: "Em feriados", type: "select", options: HOLIDAY_OPTIONS },
           { name: "notes", label: "Observações (opcional)", type: "text" },
         ]}
-        initial={{ type: "Evento", repeat: "Nenhuma", date: localDate(), ...preset, ...e }}
-        onSubmit={(v) => saveItem(mutate, "events", v, e?.id)}
+        initial={{
+          type: "Evento",
+          repeat: "Nenhuma",
+          date: localDate(),
+          ...preset,
+          ...e,
+          skipHolidays: (e?.skipHolidays ?? preset.skipHolidays) ? "pula" : "acontece",
+        }}
+        onSubmit={(v) =>
+          saveItem(
+            mutate,
+            "events",
+            {
+              ...v,
+              days: String(v.days || "")
+                .split(",")
+                .filter(Boolean)
+                .map(Number),
+              skipHolidays: v.skipHolidays === "pula",
+            },
+            e?.id,
+          )
+        }
         onDelete={e ? () => deleteItem(mutate, "events", e.id) : undefined}
         deleteLabel="Excluir este compromisso (e todas as repetições)?"
         onClose={close}
@@ -191,6 +285,7 @@ function MonthGrid({
   sel,
   onPick,
   big,
+  region = currentHolidayRegion(),
 }: {
   data: FinanceData;
   y: number;
@@ -198,6 +293,7 @@ function MonthGrid({
   sel: string;
   onPick: (d: string) => void;
   big?: boolean;
+  region?: HolidayRegion;
 }) {
   const items = itemsOf(data);
   const first = new Date(y, m, 1).getDay(),
@@ -212,18 +308,21 @@ function MonthGrid({
   for (let i = 1; i <= days; i++) {
     const d = `${y}-${String(m + 1).padStart(2, "0")}-${String(i).padStart(2, "0")}`;
     const bills = billsOn(data, d),
-      ev = eventsOn(items.events, d).length,
-      tk = tasksOn(items.tasks, d).some((t) => !t.done);
+      ev = eventsOn(items.events, d, region).length,
+      tk = tasksOn(items.tasks, d).some((t) => !t.done),
+      holiday = holidayOn(d, region);
     cells.push(
       <button
         key={d}
         type="button"
-        className={`${d === sel ? "sel" : ""}${d === now ? " now" : ""}`}
-        aria-label={`${longDate(d)}${ev ? `, ${ev} compromisso(s)` : ""}${bills.length ? `, ${bills.length} conta(s)` : ""}`}
+        className={`${d === sel ? "sel" : ""}${d === now ? " now" : ""}${holiday && holiday.kind !== "facultativo" ? " holiday" : ""}`}
+        aria-label={`${longDate(d)}${holiday ? `, ${holiday.name}` : ""}${ev ? `, ${ev} compromisso(s)` : ""}${bills.length ? `, ${bills.length} conta(s)` : ""}`}
         aria-pressed={d === sel}
+        title={holiday?.name}
         onClick={() => onPick(d)}
       >
         <span>{i}</span>
+        {big && holiday ? <em className="monevo-cal-holiday">{holiday.name}</em> : null}
         <i className="dots" aria-hidden="true">
           {ev ? <u className="ev" /> : null}
           {tk ? <u className="tk" /> : null}
@@ -248,29 +347,41 @@ function DayList({
   data,
   day,
   forms,
+  region = currentHolidayRegion(),
 }: {
   data: FinanceData;
   day: string;
   forms: ReturnType<typeof useLifeForms>;
+  region?: HolidayRegion;
 }) {
   const items = itemsOf(data);
-  const ev = eventsOn(items.events, day),
+  const ev = eventsOn(items.events, day, region),
     tk = tasksOn(items.tasks, day),
-    bills = billsOn(data, day);
-  if (!ev.length && !tk.length && !bills.length) return <p className="monevo-hint">Nada marcado para este dia.</p>;
+    bills = billsOn(data, day),
+    holiday = holidayOn(day, region);
+  if (!holiday && !ev.length && !tk.length && !bills.length) return <p className="monevo-hint">Nada marcado para este dia.</p>;
   return (
     <ul className="monevo-agenda">
+      {holiday && (
+        <li>
+          <Flag size={14} />
+          <div className="monevo-row-main">
+            <strong>{holiday.name}</strong>
+            <small>{HOLIDAY_KIND_LABEL[holiday.kind]}</small>
+          </div>
+        </li>
+      )}
       {ev.map((e) => (
         <li key={e.id}>
           <span className="dot ev" />
           <button className="monevo-row-main" onClick={() => forms.editEvent(e)}>
             <strong>
-              {e.time ? `${e.time} · ` : ""}
+              {e.time ? `${eventTimeLabel(e)} · ` : ""}
               {e.title}
             </strong>
             <small>
-              {e.type}
-              {e.repeat !== "Nenhuma" ? ` · repete ${e.repeat.toLowerCase()}` : ""}
+              {typeLabel(e.type)}
+              {e.repeat !== "Nenhuma" ? ` · ${repeatLabel(e).toLowerCase()}` : ""}
               {e.notes ? ` · ${e.notes}` : ""}
             </small>
           </button>
@@ -543,53 +654,380 @@ export function TodayView({ data, mutate, navigate }: MonevoProps) {
    ===================================================================== */
 export function AgendaView({ data, mutate }: MonevoProps) {
   const forms = useLifeForms(data, mutate);
+  const items = itemsOf(data);
   const now = localDate();
-  const [cal, setCal] = useState({ y: Number(now.slice(0, 4)), m: Number(now.slice(5, 7)) - 1, sel: now });
-  const move = (n: number) =>
-    setCal((c) => {
-      const t = c.y * 12 + c.m + n;
-      return { ...c, y: Math.floor(t / 12), m: t % 12 };
-    });
+  const [view, setView] = useState<"semana" | "mes">("semana");
+  const [sel, setSel] = useState(now);
+  const [region, setRegionState] = useState<HolidayRegion>(() => currentHolidayRegion());
+  const setRegion = (next: string) => {
+    const value = (HOLIDAY_REGIONS.find((r) => r.value === next)?.value ?? DEFAULT_HOLIDAY_REGION) as HolidayRegion;
+    localStorage.setItem(HOLIDAY_STORAGE_KEY, value);
+    setRegionState(value);
+  };
+  const y = Number(sel.slice(0, 4)),
+    m = Number(sel.slice(5, 7)) - 1;
+  const start = weekStart(sel);
+  const move = (n: number) => {
+    if (view === "semana") return setSel(plusDays(sel, 7 * n));
+    const t = y * 12 + m + n;
+    setSel(`${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}-01`);
+  };
+  const title = view === "semana" ? weekTitle(start) : monthTitle(y, m);
+  const repeating = items.events
+    .filter((e) => e.repeat !== "Nenhuma" && (!e.until || e.until >= now))
+    .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+  const holidays = upcomingHolidays(now, 365, region);
+  const hasWork = items.events.some((e) => e.type === "Trabalho");
   return (
-    <div className="monevo-agenda-layout">
+    <>
       <Section
         icon={CalendarDots}
-        title={monthTitle(cal.y, cal.m)}
-        subtitle="Compromissos, tarefas com prazo e contas do mês"
+        title={title}
+        subtitle={view === "semana" ? "Clique ou arraste nos horários vazios para marcar, de 30 em 30 minutos" : "Compromissos, tarefas, contas e feriados do mês"}
         aside={
-          <>
-            <Button size="sm" variant="ghost" onClick={() => setCal({ y: Number(now.slice(0, 4)), m: Number(now.slice(5, 7)) - 1, sel: now })}>
+          <div className="monevo-actions agenda-actions">
+            <MotionSegmentedControl
+              label="Visão"
+              value={view}
+              onChange={(next) => setView(next === "mes" ? "mes" : "semana")}
+              options={[
+                ["semana", "Semana"],
+                ["mes", "Mês"],
+              ]}
+            />
+            <Button size="sm" variant="ghost" onClick={() => setSel(now)}>
               Hoje
             </Button>
-            <Button size="icon-sm" variant="ghost" aria-label="Mês anterior" onClick={() => move(-1)}>
+            <Button size="icon-sm" variant="ghost" aria-label={view === "semana" ? "Semana anterior" : "Mês anterior"} onClick={() => move(-1)}>
               <CaretLeft size={15} />
             </Button>
-            <Button size="icon-sm" variant="ghost" aria-label="Próximo mês" onClick={() => move(1)}>
+            <Button size="icon-sm" variant="ghost" aria-label={view === "semana" ? "Próxima semana" : "Próximo mês"} onClick={() => move(1)}>
               <CaretRight size={15} />
             </Button>
-          </>
+            {!hasWork && (
+              <Button size="sm" variant="outline" onClick={() => forms.editEvent(undefined, WORK_PRESET)}>
+                <Briefcase size={14} /> Horário de trabalho
+              </Button>
+            )}
+            <Button size="sm" className="add-button" onClick={() => forms.editEvent(undefined, { date: sel })}>
+              <Plus size={14} /> Compromisso
+            </Button>
+          </div>
         }
       >
-        <MonthGrid data={data} y={cal.y} m={cal.m} sel={cal.sel} big onPick={(d) => setCal((c) => ({ ...c, sel: d }))} />
-        <Legend />
-      </Section>
-      <Section
-        icon={Clock}
-        title={cal.sel === now ? "Hoje" : longDate(cal.sel)}
-        aside={
+        {view === "semana" ? (
+          <WeekGrid
+            data={data}
+            start={start}
+            sel={sel}
+            region={region}
+            onPick={setSel}
+            onEdit={(e) => forms.editEvent(e)}
+            onNew={(date, time, endTime) => forms.editEvent(undefined, { date, time, endTime })}
+          />
+        ) : (
           <>
-            <Button size="sm" variant="outline" onClick={() => forms.editEvent(undefined, { date: cal.sel })}>
-              <Plus size={14} /> Evento
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => forms.editTask(undefined, { due: cal.sel })}>
+            <MonthGrid data={data} y={y} m={m} sel={sel} big region={region} onPick={setSel} />
+            <Legend />
+          </>
+        )}
+      </Section>
+      <div className="monevo-agenda-layout">
+        <Section
+          icon={Clock}
+          title={sel === now ? "Hoje" : longDate(sel)}
+          aside={
+            <Button size="sm" variant="outline" onClick={() => forms.editTask(undefined, { due: sel })}>
               <Plus size={14} /> Tarefa
             </Button>
-          </>
-        }
-      >
-        <DayList data={data} day={cal.sel} forms={forms} />
-      </Section>
+          }
+        >
+          <DayList data={data} day={sel} region={region} forms={forms} />
+        </Section>
+        <div className="monevo-stack">
+          <Section icon={ArrowsClockwise} title="Rotina" subtitle="Compromissos que se repetem">
+            {repeating.length ? (
+              <ul className="monevo-list">
+                {repeating.map((e) => (
+                  <li className="monevo-row" key={e.id}>
+                    <button className="monevo-row-main" onClick={() => forms.editEvent(e)}>
+                      <strong>{e.title}</strong>
+                      <small>
+                        {repeatLabel(e)} · {eventTimeLabel(e)}
+                        {e.skipHolidays ? " · pula feriados" : ""}
+                      </small>
+                    </button>
+                    <StatusPill size="sm">{typeLabel(e.type)}</StatusPill>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyNote
+                title="Nenhum compromisso fixo"
+                text="Cadastre o horário de trabalho, aulas ou qualquer compromisso que se repete."
+                action={
+                  <Button size="sm" onClick={() => forms.editEvent(undefined, WORK_PRESET)}>
+                    <Briefcase size={14} /> Horário de trabalho
+                  </Button>
+                }
+              />
+            )}
+          </Section>
+          <Section
+            icon={Flag}
+            title="Feriados"
+            subtitle="Próximos 12 meses"
+            aside={
+              <FieldSelect aria-label="Feriados considerados" value={region} onValueChange={setRegion} options={HOLIDAY_REGIONS} />
+            }
+          >
+            <ul className="monevo-plain">
+              {holidays.map((h) => (
+                <li key={h.date + h.name}>
+                  <small>{shortDate(h.date)}</small>
+                  <span>{h.name}</span>
+                  <small>{HOLIDAY_KIND_LABEL[h.kind]}</small>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        </div>
+      </div>
       {forms.dialog}
+    </>
+  );
+}
+
+/* ---------- Semana com grade de horários ---------- */
+const HOUR_PX = 48;
+/** Cada célula da grade vale 30 minutos. */
+const SLOT_MIN = 30;
+const SLOT_PX = HOUR_PX / 2;
+const WEEKDAY_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const weekStart = (d: string) => plusDays(d, -new Date(d + "T12:00:00").getDay());
+function weekTitle(start: string) {
+  const end = plusDays(start, 6);
+  const fmt = (d: string, opts: Intl.DateTimeFormatOptions) => new Date(d + "T12:00:00").toLocaleDateString("pt-BR", opts);
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  return sameMonth
+    ? `${Number(start.slice(8))} a ${fmt(end, { day: "numeric", month: "long", year: "numeric" })}`
+    : `${fmt(start, { day: "numeric", month: "short" })} a ${fmt(end, { day: "numeric", month: "short", year: "numeric" })}`;
+}
+const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** Lado a lado: compromissos que se sobrepõem dividem a largura da coluna. */
+function layoutDay(events: CalendarEvent[]) {
+  const timed = events
+    .filter((e) => e.time)
+    .map((e) => ({ e, start: minutesOf(e.time), end: eventEnd(e), lane: 0, lanes: 1 }))
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+  let cluster: typeof timed = [];
+  let clusterEnd = -1;
+  const flush = () => {
+    const lanes = Math.max(1, ...cluster.map((x) => x.lane + 1));
+    for (const x of cluster) x.lanes = lanes;
+    cluster = [];
+  };
+  for (const item of timed) {
+    if (item.start >= clusterEnd) {
+      flush();
+      clusterEnd = -1;
+    }
+    const used = new Set(cluster.filter((x) => x.end > item.start).map((x) => x.lane));
+    let lane = 0;
+    while (used.has(lane)) lane++;
+    item.lane = lane;
+    cluster.push(item);
+    clusterEnd = Math.max(clusterEnd, item.end);
+  }
+  flush();
+  return timed;
+}
+
+function WeekGrid({
+  data,
+  start,
+  sel,
+  region,
+  onPick,
+  onEdit,
+  onNew,
+}: {
+  data: FinanceData;
+  start: string;
+  sel: string;
+  region: HolidayRegion;
+  onPick: (d: string) => void;
+  onEdit: (e: CalendarEvent) => void;
+  onNew: (date: string, time: string, endTime: string) => void;
+}) {
+  const items = itemsOf(data);
+  const now = localDate();
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = plusDays(start, i);
+    const events = eventsOn(items.events, d, region);
+    return {
+      d,
+      holiday: holidayOn(d, region),
+      allDay: events.filter((e) => !e.time),
+      // O expediente fica no fundo da coluna; os outros compromissos ficam por cima.
+      bands: events
+        .filter((e) => e.time && e.type === "Trabalho")
+        .map((e) => ({ e, start: minutesOf(e.time), end: eventEnd(e) })),
+      timed: layoutDay(events.filter((e) => e.type !== "Trabalho")),
+      tasks: tasksOn(items.tasks, d).filter((t) => !t.done).length,
+      bills: billsOn(data, d).length,
+    };
+  });
+  const all = days.flatMap((x) => [...x.timed, ...x.bands]);
+  const first = Math.min(7, ...all.map((x) => Math.floor(x.start / 60)));
+  const last = Math.min(24, Math.max(22, ...all.map((x) => Math.ceil(x.end / 60))));
+  const hours = Array.from({ length: last - first }, (_, i) => first + i);
+  const nowMinutes = clock.getHours() * 60 + clock.getMinutes();
+  const top = (minutes: number) => ((minutes - first * 60) / 60) * HOUR_PX;
+
+  // Seleção como no Excel: aperta numa célula de 30 min, arrasta e solta.
+  const slots = hours.length * 2;
+  const [drag, setDrag] = useState<{ d: string; a: number; b: number } | null>(null);
+  const [hover, setHover] = useState<{ d: string; s: number } | null>(null);
+  const slotAt = (event: React.PointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return Math.max(0, Math.min(slots - 1, Math.floor((event.clientY - rect.top) / SLOT_PX)));
+  };
+  const slotTime = (slot: number) => hhmm(Math.min(first * 60 + slot * SLOT_MIN, 24 * 60 - 1));
+  const range = (sel: { a: number; b: number }) => [Math.min(sel.a, sel.b), Math.max(sel.a, sel.b) + 1] as const;
+  const onDown = (event: React.PointerEvent<HTMLDivElement>, d: string) => {
+    if (event.button !== 0 || event.target !== event.currentTarget) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const s = slotAt(event);
+    setDrag({ d, a: s, b: s });
+  };
+  const onMove = (event: React.PointerEvent<HTMLDivElement>, d: string) => {
+    const s = slotAt(event);
+    if (drag) {
+      if (drag.d === d && drag.b !== s) setDrag({ ...drag, b: s });
+    } else if (event.target === event.currentTarget) {
+      if (hover?.d !== d || hover.s !== s) setHover({ d, s });
+    } else if (hover) setHover(null);
+  };
+  const onUp = () => {
+    if (!drag) return;
+    const [a, b] = range(drag);
+    setDrag(null);
+    setHover(null);
+    onNew(drag.d, slotTime(a), b * SLOT_MIN + first * 60 >= 24 * 60 ? "23:59" : slotTime(b));
+  };
+
+  return (
+    <div className="wk" style={{ "--wk-hour": `${HOUR_PX}px` } as React.CSSProperties}>
+      <div className="wk-inner">
+        <div className="wk-row wk-head">
+          <span />
+          {days.map(({ d, holiday }) => (
+            <button
+              key={d}
+              type="button"
+              className={`wk-day${d === now ? " now" : ""}${d === sel ? " sel" : ""}`}
+              aria-pressed={d === sel}
+              aria-label={longDate(d)}
+              onClick={() => onPick(d)}
+            >
+              <small>{WEEKDAY_SHORT[new Date(d + "T12:00:00").getDay()]}</small>
+              <strong>{Number(d.slice(8))}</strong>
+            </button>
+          ))}
+        </div>
+        <div className="wk-row wk-allday">
+          <span className="wk-label">Dia todo</span>
+          {days.map(({ d, holiday, allDay, tasks, bills }) => (
+            <div key={d} className="wk-allday-cell">
+              {holiday && (
+                <span className={`wk-chip holiday${holiday.kind === "facultativo" ? " optional" : ""}`} title={holiday.name}>
+                  {holiday.name}
+                </span>
+              )}
+              {allDay.map((e) => (
+                <button key={e.id} type="button" className="wk-chip" onClick={() => onEdit(e)} title={e.title}>
+                  {e.title}
+                </button>
+              ))}
+              {tasks + bills > 0 && (
+                <button type="button" className="wk-chip quiet" onClick={() => onPick(d)}>
+                  {[tasks ? `${tasks} tarefa${tasks > 1 ? "s" : ""}` : "", bills ? `${bills} conta${bills > 1 ? "s" : ""}` : ""]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="wk-row wk-body" style={{ height: hours.length * HOUR_PX }}>
+          <div className="wk-hours" aria-hidden="true">
+            {hours.map((h) => (
+              <span key={h} style={{ top: (h - first) * HOUR_PX }}>
+                {String(h).padStart(2, "0")}:00
+              </span>
+            ))}
+          </div>
+          {days.map(({ d, holiday, timed, bands }) => (
+            <div
+              key={d}
+              className={`wk-col${d === now ? " now" : ""}${holiday && holiday.kind !== "facultativo" ? " off" : ""}`}
+              onPointerDown={(event) => onDown(event, d)}
+              onPointerMove={(event) => onMove(event, d)}
+              onPointerUp={onUp}
+              onPointerCancel={() => setDrag(null)}
+              onPointerLeave={() => setHover(null)}
+            >
+              {bands.map(({ e, start: s, end }) => (
+                <i key={e.id} className="wk-band" style={{ top: top(s), height: ((end - s) / 60) * HOUR_PX }} aria-hidden="true">
+                  <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => onEdit(e)} title={`${e.title} · ${eventTimeLabel(e)}`}>
+                    <strong>{e.title}</strong> <small>{eventTimeLabel(e)}</small>
+                  </button>
+                </i>
+              ))}
+              {!drag && hover?.d === d && (
+                <i className="wk-hover" style={{ top: hover.s * SLOT_PX, height: SLOT_PX }} aria-hidden="true" />
+              )}
+              {drag?.d === d &&
+                (() => {
+                  const [a, b] = range(drag);
+                  return (
+                    <i className="wk-sel" style={{ top: a * SLOT_PX, height: (b - a) * SLOT_PX }} aria-hidden="true">
+                      {slotTime(a)} às {slotTime(b)}
+                    </i>
+                  );
+                })()}
+              {timed.map(({ e, start: s, end, lane, lanes }) => (
+                <button
+                  key={e.id}
+                  type="button"
+                  className={`wk-ev type-${e.type === "Estudo" ? "study" : e.type === "Pessoal" ? "personal" : "event"}${end - s <= 45 ? " compact" : ""}`}
+                  style={{
+                    top: top(s),
+                    height: Math.max(((end - s) / 60) * HOUR_PX - 2, 20),
+                    left: `calc(${(lane / lanes) * 100}% + 2px)`,
+                    width: `calc(${100 / lanes}% - 4px)`,
+                  }}
+                  onClick={() => onEdit(e)}
+                  title={`${e.title} · ${eventTimeLabel(e)}`}
+                >
+                  <strong>{e.title}</strong>
+                  <small>{eventTimeLabel(e)}</small>
+                </button>
+              ))}
+              {d === now && nowMinutes >= first * 60 && nowMinutes <= last * 60 && (
+                <i className="wk-now" style={{ top: top(nowMinutes) }} aria-hidden="true" />
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
