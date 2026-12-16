@@ -1309,3 +1309,27 @@ html.dark .clara-agent-cursor-type.niko-wordmark {
   padding-inline: 4px 0;
   margin-right: auto;
 }
+
+/* Saldos: contas com extrato */
+.summary-grid.monevo-three-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+.monevo-account-row {
+  border-radius: 12px;
+}
+.monevo-account-row.is-selected {
+  background: var(--muted);
+}
+.monevo-account-spacer {
+  width: 28px;
+  flex: none;
+}
+.monevo-row.is-pending {
+  opacity: 0.6;
+}
+@media (max-width: 760px) {
+  .summary-grid.monevo-three-stats {
+    grid-template-columns: 1fr;
+  }
+}

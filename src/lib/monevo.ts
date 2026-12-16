@@ -87,24 +87,58 @@ export const billsOn = (data: FinanceData, d: string) =>
 export const manualAccounts = (data: FinanceData) =>
   data.accounts.filter((a) => a.manual && a.currency === "BRL");
 
-export function mainBalance(data: FinanceData, now = today()) {
-  const items = itemsOf(data);
-  const manual = new Set(manualAccounts(data).map((a) => a.id));
+/** Lançamentos ligados a cofrinhos: "in" guarda (sai da conta), "out" resgata. */
+function piggyTxKinds(data: FinanceData) {
   const piggyTx = new Map<string, "in" | "out">();
-  for (const p of items.piggies)
+  for (const p of itemsOf(data).piggies)
     for (const m of p.moves) if (m.txId && m.kind !== "yield") piggyTx.set(m.txId, m.kind);
+  return piggyTx;
+}
+
+/** Quanto o lançamento soma (positivo) ou tira (negativo) do saldo da conta dele. */
+function signedAmount(t: Transaction, piggyTx: Map<string, "in" | "out">) {
+  if (t.kind === "income") return t.amount;
+  if (t.kind === "expense") return -t.amount;
+  if (t.flow === "in") return t.amount;
+  if (t.flow === "out") return -t.amount;
+  if (piggyTx.get(t.id) === "in") return -t.amount;
+  if (piggyTx.get(t.id) === "out") return t.amount;
+  return 0;
+}
+
+export function mainBalance(data: FinanceData, now = today()) {
+  const manual = new Set(manualAccounts(data).map((a) => a.id));
+  const piggyTx = piggyTxKinds(data);
   let total = 0;
   for (const t of data.transactions) {
     if (t.currency !== "BRL" || t.status !== "paid" || t.date > now) continue;
     if (t.accountId && manual.has(t.accountId)) continue;
-    if (t.kind === "income") total += t.amount;
-    else if (t.kind === "expense") total -= t.amount;
-    else if (t.flow === "in") total += t.amount;
-    else if (t.flow === "out") total -= t.amount;
-    else if (piggyTx.get(t.id) === "in") total -= t.amount;
-    else if (piggyTx.get(t.id) === "out") total += t.amount;
+    total += signedAmount(t, piggyTx);
   }
   return total;
+}
+
+/** Dinheiro em espécie: soma das contas manuais do tipo dinheiro (ex.: Carteira). */
+export function cashOnHand(data: FinanceData) {
+  return manualAccounts(data)
+    .filter((a) => a.type === "CASH")
+    .reduce((sum, a) => sum + a.balance, 0);
+}
+
+/** Extrato até hoje de uma conta manual, ou da Conta principal (accountId vazio). Mais recentes primeiro. */
+export function accountStatement(data: FinanceData, accountId: string | null, limit = 40, now = today()) {
+  const manual = new Set(manualAccounts(data).map((a) => a.id));
+  const piggyTx = piggyTxKinds(data);
+  return data.transactions
+    .filter((t) => {
+      if (t.currency !== "BRL" || t.date > now) return false;
+      if (accountId) return t.accountId === accountId;
+      return !(t.accountId && manual.has(t.accountId));
+    })
+    .map((t) => ({ transaction: t, value: signedAmount(t, piggyTx) }))
+    .filter((row) => row.value !== 0)
+    .sort((a, b) => b.transaction.date.localeCompare(a.transaction.date))
+    .slice(0, limit);
 }
 
 /** Conta principal + contas manuais (o dinheiro disponível, fora dos cofrinhos). */

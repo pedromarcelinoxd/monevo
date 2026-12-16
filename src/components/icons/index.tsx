@@ -175,6 +175,8 @@ export const Code = wrap(PixelCode);
 export const Coffee = wrap(PixelCoffee);
 export const CreditCard = wrap(PixelCreditCard);
 export const CurrencyBtc = wrap(PixelCoins);
+/** Dinheiro em espécie. */
+export const Money = wrap(PixelCoins);
 export const CurrencyDollar = wrap(PixelDollar);
 export const DotsThree = wrap(PixelMoreHorizontal);
 export const DotsThreeOutline = wrap(PixelMoreHorizontal);

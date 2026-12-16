@@ -18,6 +18,7 @@ import {
   CreditCard,
   DownloadSimple,
   PencilSimple,
+  Money,
   Plant,
   Plus,
   Receipt,
@@ -54,6 +55,8 @@ import {
   budgetRows,
   cashBalance,
   dayDiff,
+  accountStatement,
+  cashOnHand,
   isBill,
   itemsOf,
   mainBalance,
@@ -1280,45 +1283,50 @@ const ACCOUNT_KIND_OPTIONS = [
 const kindOfType = (type: string) =>
   ({ CASH: "cash", BANK: "bank", SAVINGS: "savings" })[type] || "other";
 
-export function ManualAccountsSection({ data, mutate }: MonevoProps) {
+export function BalancesView({ data, mutate }: MonevoProps) {
   const [dialog, setDialog] = useState<Dialog>(null);
+  // Conta cujo extrato aparece embaixo. Vazio = Conta principal.
+  const [selectedId, setSelectedId] = useState("");
   const accounts = manualAccounts(data);
   const main = useMemo(() => mainBalance(data), [data]);
+  const cash = cashOnHand(data);
+  const total = main + accounts.reduce((sum, a) => sum + a.balance, 0);
+  const selected = accounts.find((a) => a.id === selectedId) ?? null;
+  const statementId = selected?.id ?? null;
+  const statement = accountStatement(data, statementId);
   const close = () => setDialog(null);
-  const first = accounts[0];
+  const firstCash = accounts.find((a) => a.type === "CASH") ?? accounts[0];
 
   const edit = (account?: Account) =>
     setDialog(
       <ItemDialog
-        title={account ? "Editar conta" : "Nova conta"}
+        title={account ? `Editar ${account.name}` : "Nova conta"}
         description={
           account
-            ? "O saldo é o inicial mais os lançamentos pagos desta conta."
-            : "Para o dinheiro que não passa pelo banco, como o que está na carteira."
+            ? "Informe quanto tem nesta conta hoje. O saldo segue mudando com os lançamentos pagos dela."
+            : "Uma conta para acompanhar à parte: a carteira com dinheiro em espécie, um banco ou uma poupança."
         }
         fields={[
-          { name: "name", label: "Nome (ex.: Carteira)", type: "text", required: true },
+          { name: "name", label: "Nome", type: "text", required: true, placeholder: "Ex.: Carteira, Nubank, Poupança" },
           { name: "kind", label: "Tipo", type: "select", options: ACCOUNT_KIND_OPTIONS, half: true },
-          { name: "openingBalance", label: "Saldo inicial (R$)", type: "money", zero: true, half: true },
+          { name: "balance", label: "Saldo de hoje (R$)", type: "money", zero: true, half: true },
         ]}
         initial={
           account
-            ? { name: account.name, kind: kindOfType(account.type), openingBalance: account.openingBalance ?? 0 }
-            : { name: "Carteira", kind: "cash", openingBalance: 0 }
+            ? { name: account.name, kind: kindOfType(account.type), balance: account.balance }
+            : { name: accounts.some((a) => a.type === "CASH") ? "" : "Carteira", kind: accounts.some((a) => a.type === "CASH") ? "bank" : "cash", balance: 0 }
         }
         submitLabel={account ? "Salvar" : "Criar conta"}
-        onSubmit={(v) =>
-          mutate(
+        onSubmit={(v) => {
+          const target = Number(v.balance || 0);
+          // O saldo é o inicial mais os lançamentos pagos: ajusta o inicial para chegar no saldo de hoje.
+          const openingBalance = account ? (account.openingBalance ?? 0) + (target - account.balance) : target;
+          return mutate(
             "accounts",
-            {
-              ...(account ? { id: account.id } : {}),
-              name: v.name,
-              kind: v.kind,
-              openingBalance: Number(v.openingBalance || 0),
-            },
+            { ...(account ? { id: account.id } : {}), name: v.name, kind: v.kind, openingBalance },
             account ? "PATCH" : "POST",
-          )
-        }
+          );
+        }}
         onDelete={account ? () => mutate("accounts", { id: account.id }, "DELETE") : undefined}
         deleteLabel="Excluir a conta? Os lançamentos dela passam para a Conta principal."
         onClose={close}
@@ -1333,7 +1341,7 @@ export function ManualAccountsSection({ data, mutate }: MonevoProps) {
     setDialog(
       <ItemDialog
         title="Transferir entre contas"
-        description="Para saques (da Conta principal para a Carteira) e depósitos (o contrário). Não conta como receita nem gasto."
+        description="Para saques, depósitos e dinheiro movido entre contas. Não conta como receita nem gasto."
         fields={[
           { name: "from", label: "De", type: "select", options, half: true },
           {
@@ -1348,7 +1356,7 @@ export function ManualAccountsSection({ data, mutate }: MonevoProps) {
           { name: "date", label: "Data", type: "date", required: true, half: true },
           { name: "description", label: "Descrição (opcional)", type: "text", placeholder: "Ex.: Saque no caixa eletrônico" },
         ]}
-        initial={{ from: "", to: first?.id ?? "", date: localDate() }}
+        initial={{ from: "", to: firstCash?.id ?? "", date: localDate() }}
         submitLabel="Transferir"
         onSubmit={(v) =>
           mutate(
@@ -1369,12 +1377,19 @@ export function ManualAccountsSection({ data, mutate }: MonevoProps) {
     );
   };
 
+  const rowClass = (id: string) => `monevo-row monevo-account-row${selectedId === id ? " is-selected" : ""}`;
+
   return (
     <>
+      <div className="summary-grid monevo-three-stats">
+        <StatCard label="Total" value={<Amount value={total} />} icon={Wallet} tone={total < 0 ? "negative" : undefined} hint="Soma de todas" />
+        <StatCard label="Em espécie" value={<Amount value={cash} />} icon={Money} tone={cash < 0 ? "negative" : undefined} hint={accounts.some((a) => a.type === "CASH") ? "Dinheiro físico" : "Crie a Carteira"} />
+        <StatCard label="Em contas" value={<Amount value={total - cash} />} icon={Bank} tone={total - cash < 0 ? "negative" : undefined} hint="Bancos e outras" />
+      </div>
       <Section
         icon={Wallet}
-        title="Carteira e contas manuais"
-        subtitle="Dinheiro fora do banco conectado, como o dinheiro em espécie"
+        title="Contas"
+        subtitle="Clique numa conta para ver o extrato"
         aside={
           <div className="monevo-actions">
             <Button variant="outline" onClick={transfer} disabled={!accounts.length}>
@@ -1387,22 +1402,23 @@ export function ManualAccountsSection({ data, mutate }: MonevoProps) {
         }
       >
         <ul className="monevo-list">
-          <li className="monevo-row">
+          <li className={rowClass("")}>
             <span className="monevo-piggy-icon monevo-account-icon">
               <Bank size={17} />
             </span>
-            <div className="monevo-row-main">
+            <button className="monevo-row-main" onClick={() => setSelectedId("")} aria-pressed={selectedId === ""}>
               <strong>Conta principal</strong>
               <small>Lançamentos sem conta escolhida</small>
-            </div>
+            </button>
             <Amount value={main} className={main < 0 ? "negative" : undefined} />
+            <span className="monevo-account-spacer" aria-hidden="true" />
           </li>
           {accounts.map((account) => (
-            <li className="monevo-row" key={account.id}>
+            <li className={rowClass(account.id)} key={account.id}>
               <span className="monevo-piggy-icon">
-                <Wallet size={17} />
+                {account.type === "CASH" ? <Money size={17} /> : <Wallet size={17} />}
               </span>
-              <button className="monevo-row-main" onClick={() => edit(account)}>
+              <button className="monevo-row-main" onClick={() => setSelectedId(account.id)} aria-pressed={selectedId === account.id}>
                 <strong>{account.name}</strong>
                 <small>{account.institution}</small>
               </button>
@@ -1413,20 +1429,47 @@ export function ManualAccountsSection({ data, mutate }: MonevoProps) {
             </li>
           ))}
         </ul>
-        {first ? (
+        {accounts.length ? (
           <p className="monevo-hint">
-            Gastou em dinheiro? No lançamento, marque Dinheiro em espécie. Sacou no caixa? Use Transferir, da Conta principal para {first.name}.
+            No lançamento, escolha a conta ou marque Dinheiro em espécie. Para saque ou depósito, use Transferir. Para corrigir um saldo, edite a conta e informe o valor de hoje.
           </p>
         ) : (
           <EmptyNote
-            title="Nenhuma conta manual"
-            text="Crie a Carteira com o dinheiro em espécie que você tem hoje. Depois, ao lançar um gasto em dinheiro, marque Dinheiro em espécie."
+            title="Só a Conta principal"
+            text="Crie a Carteira com o dinheiro em espécie que você tem hoje, e uma conta para cada banco que quiser acompanhar à parte."
             action={
               <Button size="sm" onClick={() => edit()}>
                 <Plus size={14} /> Criar Carteira
               </Button>
             }
           />
+        )}
+      </Section>
+      <Section
+        icon={ArrowsLeftRight}
+        title={`Extrato: ${selected?.name ?? "Conta principal"}`}
+        subtitle={statement.length ? `Últimas ${statement.length} movimentações` : undefined}
+      >
+        {statement.length ? (
+          <ul className="monevo-list">
+            {statement.map(({ transaction: t, value }) => {
+              const pending = t.status !== "paid";
+              return (
+                <li className={`monevo-row${pending ? " is-pending" : ""}`} key={t.id}>
+                  <div className="monevo-row-main">
+                    <strong>{t.description}</strong>
+                    <small>
+                      {dateLabel(t.date)} · {t.kind === "transfer" ? "Transferência" : t.category}
+                      {pending ? " · Não pago, fora do saldo" : ""}
+                    </small>
+                  </div>
+                  <Amount value={value} prefix={value > 0 ? "+" : ""} className={value < 0 ? "negative" : "positive"} />
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <EmptyNote title="Nenhuma movimentação nesta conta" />
         )}
       </Section>
       {dialog}

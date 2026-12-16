@@ -7,6 +7,7 @@ import {
   ArrowsClockwise,
   ArrowsLeftRight,
   Bank,
+  Wallet,
   CalendarDots,
   CaretLeft,
   CaretRight,
@@ -53,6 +54,7 @@ type AppView =
   | "goals"
   | "categories"
   | "accounts"
+  | "balances"
   | "clara";
 
 function key(...values: string[]): ShortcutPart[] {
@@ -198,10 +200,18 @@ export function FinanceCommandBar({
         run: () => go("clara"),
       },
       {
+        id: "nav-balances",
+        section: "Páginas",
+        label: "Saldos",
+        keywords: "contas carteira dinheiro especie saldo extrato",
+        icon: <Wallet size={16} />,
+        run: () => go("balances"),
+      },
+      {
         id: "nav-accounts",
         section: "Páginas",
-        label: "Contas",
-        keywords: "bancos conexoes pluggy",
+        label: "Bancos conectados",
+        keywords: "contas bancos conexoes pluggy",
         icon: <Bank size={16} />,
         shortcut: key("G", "C"),
         run: () => go("accounts"),

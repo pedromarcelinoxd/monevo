@@ -13,6 +13,7 @@ import {
   ArrowsClockwise,
   ArrowsLeftRight,
   Bank,
+  Wallet,
   Briefcase,
   CalendarDots,
   ChartBar,
@@ -98,7 +99,7 @@ import {
   BillsView,
   BudgetView,
   DebtsView,
-  ManualAccountsSection,
+  BalancesView,
   PiggiesSection,
   ReportsView,
 } from "./monevo-finance";
@@ -142,6 +143,7 @@ export type View =
   | "goals"
   | "categories"
   | "accounts"
+  | "balances"
   | "clara";
 const navigationSections = [
   {
@@ -157,6 +159,7 @@ const navigationSections = [
     id: "financas",
     label: "Finanças",
     items: [
+      { id: "balances", label: "Saldos", icon: Wallet },
       { id: "transactions", label: "Lançamentos", icon: ArrowsLeftRight },
       { id: "bills", label: "Contas a pagar", icon: Receipt },
       { id: "recurring", label: "Recorrentes", icon: CalendarDots },
@@ -181,13 +184,13 @@ const navigationSections = [
     id: "organizacao",
     label: "Configurações",
     items: [
-      { id: "accounts", label: "Contas", icon: Bank },
+      { id: "accounts", label: "Bancos conectados", icon: Bank },
       { id: "categories", label: "Categorias", icon: Tag },
     ],
   },
 ] as const;
 /** Telas portadas do Monevo 2 (têm os próprios botões de ação). */
-const MONEVO_VIEWS: View[] = ["today", "agenda", "tasks", "projects", "notes", "bills", "budget", "debts", "reports"];
+const MONEVO_VIEWS: View[] = ["today", "agenda", "tasks", "projects", "notes", "bills", "budget", "debts", "reports", "balances"];
 const VIEW_TITLES: Partial<Record<View, string>> = {
   agenda: "Agenda",
   tasks: "Tarefas",
@@ -197,6 +200,7 @@ const VIEW_TITLES: Partial<Record<View, string>> = {
   budget: "Orçamento",
   debts: "Dívidas",
   reports: "Relatórios",
+  balances: "Saldos",
 };
 const subscribePreferences = (callback: () => void) => {
   window.addEventListener("storage", callback);
@@ -644,6 +648,8 @@ export function FinanceApp() {
       <DebtsView {...props} />
     ) : view === "reports" ? (
       <ReportsView {...props} />
+    ) : view === "balances" ? (
+      <BalancesView {...props} />
     ) : view === "dashboard" ? (
       <DashboardView {...props} />
     ) : view === "transactions" ? (
@@ -672,10 +678,7 @@ export function FinanceApp() {
         mutate={mutate}
       />
     ) : (
-      <>
-        <ManualAccountsSection {...props} />
-        <AccountsView {...props} syncing={syncing} sync={sync} />
-      </>
+      <AccountsView {...props} syncing={syncing} sync={sync} />
     )
   ) : null;
   return (
