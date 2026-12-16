@@ -56,12 +56,14 @@ import {
   cashBalance,
   dayDiff,
   accountStatement,
+  accountBalance,
   cashOnHand,
   isBill,
   itemsOf,
   mainBalance,
   manualAccounts,
   piggyStats,
+  primaryAccount,
   piggyTotal,
 } from "@/lib/monevo";
 import {
@@ -1285,13 +1287,17 @@ const kindOfType = (type: string) =>
 
 export function BalancesView({ data, mutate }: MonevoProps) {
   const [dialog, setDialog] = useState<Dialog>(null);
-  // Conta cujo extrato aparece embaixo. Vazio = Conta principal.
-  const [selectedId, setSelectedId] = useState("");
   const accounts = manualAccounts(data);
+  const primary = primaryAccount(data);
+  // Conta cujo extrato aparece embaixo. Vazio = banco principal (ou a Conta principal, sem banco).
+  const [selectedId, setSelectedId] = useState("");
   const main = useMemo(() => mainBalance(data), [data]);
   const cash = cashOnHand(data);
-  const total = main + accounts.reduce((sum, a) => sum + a.balance, 0);
-  const selected = accounts.find((a) => a.id === selectedId) ?? null;
+  const balanceOf = (account: Account) => accountBalance(data, account);
+  // Sem banco principal, os lançamentos sem conta aparecem na linha "Conta principal".
+  const showUnassigned = !primary;
+  const total = (showUnassigned ? main : 0) + accounts.reduce((sum, a) => sum + balanceOf(a), 0);
+  const selected = accounts.find((a) => a.id === selectedId) ?? (showUnassigned ? null : primary);
   const statementId = selected?.id ?? null;
   const statement = accountStatement(data, statementId);
   const close = () => setDialog(null);
@@ -1310,32 +1316,72 @@ export function BalancesView({ data, mutate }: MonevoProps) {
           { name: "name", label: "Nome", type: "text", required: true, placeholder: "Ex.: Carteira, Nubank, Poupança" },
           { name: "kind", label: "Tipo", type: "select", options: ACCOUNT_KIND_OPTIONS, half: true },
           { name: "balance", label: "Saldo de hoje (R$)", type: "money", zero: true, half: true },
+          // O banco principal atual só deixa de ser quando outra conta é marcada.
+          ...(account && account.id === primary?.id
+            ? []
+            : [
+                {
+                  name: "main",
+                  label: "Banco principal",
+                  type: "select" as const,
+                  options: [
+                    { value: "no", label: "Não" },
+                    { value: "yes", label: "Sim: lançamentos sem conta entram aqui" },
+                  ],
+                },
+              ]),
         ]}
         initial={
           account
-            ? { name: account.name, kind: kindOfType(account.type), balance: account.balance }
-            : { name: accounts.some((a) => a.type === "CASH") ? "" : "Carteira", kind: accounts.some((a) => a.type === "CASH") ? "bank" : "cash", balance: 0 }
+            ? { name: account.name, kind: kindOfType(account.type), balance: balanceOf(account), main: primary?.id === account.id ? "yes" : "no" }
+            : { name: accounts.some((a) => a.type === "CASH") ? "" : "Carteira", kind: accounts.some((a) => a.type === "CASH") ? "bank" : "cash", balance: 0, main: "no" }
         }
         submitLabel={account ? "Salvar" : "Criar conta"}
-        onSubmit={(v) => {
+        onSubmit={async (v) => {
           const target = Number(v.balance || 0);
           // O saldo é o inicial mais os lançamentos pagos: ajusta o inicial para chegar no saldo de hoje.
-          const openingBalance = account ? (account.openingBalance ?? 0) + (target - account.balance) : target;
+          const wasPrimary = !!account && primary?.id === account.id;
+          const willBePrimary = v.main === "yes";
+          // O banco principal mostra também os lançamentos sem conta: o inicial compensa isso.
+          // Sem banco principal, o primeiro banco criado vira o principal.
+          const primaryAfter = wasPrimary || willBePrimary || (!account && !primary && v.kind !== "cash");
+          const openingBalance =
+            (account ? (account.openingBalance ?? 0) - account.balance : 0) + target - (primaryAfter ? main : 0);
+          // Na troca, o banco principal anterior deixa de somar os lançamentos sem conta:
+          // o inicial dele sobe o mesmo valor para o saldo dele não mudar.
+          if (willBePrimary && primary && primary.id !== account?.id && main !== 0)
+            await mutate(
+              "accounts",
+              {
+                id: primary.id,
+                name: primary.name,
+                kind: kindOfType(primary.type),
+                openingBalance: (primary.openingBalance ?? 0) + main,
+              },
+              "PATCH",
+              { silent: true },
+            );
           return mutate(
             "accounts",
-            { ...(account ? { id: account.id } : {}), name: v.name, kind: v.kind, openingBalance },
+            {
+              ...(account ? { id: account.id } : {}),
+              name: v.name,
+              kind: v.kind,
+              openingBalance,
+              ...(willBePrimary ? { main: true } : {}),
+            },
             account ? "PATCH" : "POST",
           );
         }}
         onDelete={account ? () => mutate("accounts", { id: account.id }, "DELETE") : undefined}
-        deleteLabel="Excluir a conta? Os lançamentos dela passam para a Conta principal."
+        deleteLabel="Excluir a conta? Os lançamentos dela ficam sem conta e passam para o banco principal."
         onClose={close}
       />,
     );
 
   const transfer = () => {
     const options = [
-      { value: "", label: "Conta principal" },
+      ...(showUnassigned ? [{ value: "", label: "Conta principal" }] : []),
       ...accounts.map((a) => ({ value: a.id, label: a.name })),
     ];
     setDialog(
@@ -1356,7 +1402,7 @@ export function BalancesView({ data, mutate }: MonevoProps) {
           { name: "date", label: "Data", type: "date", required: true, half: true },
           { name: "description", label: "Descrição (opcional)", type: "text", placeholder: "Ex.: Saque no caixa eletrônico" },
         ]}
-        initial={{ from: "", to: firstCash?.id ?? "", date: localDate() }}
+        initial={{ from: primary?.id ?? "", to: (firstCash && firstCash.id !== primary?.id ? firstCash.id : accounts.find((a) => a.id !== primary?.id)?.id) ?? "", date: localDate() }}
         submitLabel="Transferir"
         onSubmit={(v) =>
           mutate(
@@ -1377,7 +1423,7 @@ export function BalancesView({ data, mutate }: MonevoProps) {
     );
   };
 
-  const rowClass = (id: string) => `monevo-row monevo-account-row${selectedId === id ? " is-selected" : ""}`;
+  const rowClass = (id: string) => `monevo-row monevo-account-row${(selected?.id ?? "") === id ? " is-selected" : ""}`;
 
   return (
     <>
@@ -1392,7 +1438,7 @@ export function BalancesView({ data, mutate }: MonevoProps) {
         subtitle="Clique numa conta para ver o extrato"
         aside={
           <div className="monevo-actions">
-            <Button variant="outline" onClick={transfer} disabled={!accounts.length}>
+            <Button variant="outline" onClick={transfer} disabled={accounts.length + (showUnassigned ? 1 : 0) < 2}>
               <ArrowsLeftRight size={15} /> Transferir
             </Button>
             <Button className="add-button" onClick={() => edit()}>
@@ -1402,27 +1448,29 @@ export function BalancesView({ data, mutate }: MonevoProps) {
         }
       >
         <ul className="monevo-list">
-          <li className={rowClass("")}>
-            <span className="monevo-piggy-icon monevo-account-icon">
-              <Bank size={17} />
-            </span>
-            <button className="monevo-row-main" onClick={() => setSelectedId("")} aria-pressed={selectedId === ""}>
-              <strong>Conta principal</strong>
-              <small>Lançamentos sem conta escolhida</small>
-            </button>
-            <Amount value={main} className={main < 0 ? "negative" : undefined} />
-            <span className="monevo-account-spacer" aria-hidden="true" />
-          </li>
+          {showUnassigned && (
+            <li className={rowClass("")}>
+              <span className="monevo-piggy-icon monevo-account-icon">
+                <Bank size={17} />
+              </span>
+              <button className="monevo-row-main" onClick={() => setSelectedId("")} aria-pressed={!selected}>
+                <strong>Conta principal</strong>
+                <small>Lançamentos sem conta. Crie um banco para usar no lugar.</small>
+              </button>
+              <Amount value={main} className={main < 0 ? "negative" : undefined} />
+              <span className="monevo-account-spacer" aria-hidden="true" />
+            </li>
+          )}
           {accounts.map((account) => (
             <li className={rowClass(account.id)} key={account.id}>
               <span className="monevo-piggy-icon">
                 {account.type === "CASH" ? <Money size={17} /> : <Wallet size={17} />}
               </span>
-              <button className="monevo-row-main" onClick={() => setSelectedId(account.id)} aria-pressed={selectedId === account.id}>
+              <button className="monevo-row-main" onClick={() => setSelectedId(account.id)} aria-pressed={selected?.id === account.id}>
                 <strong>{account.name}</strong>
-                <small>{account.institution}</small>
+                <small>{account.id === primary?.id ? `${account.institution} · Banco principal` : account.institution}</small>
               </button>
-              <Amount value={account.balance} className={account.balance < 0 ? "negative" : undefined} />
+              <Amount value={balanceOf(account)} className={balanceOf(account) < 0 ? "negative" : undefined} />
               <Button size="icon-sm" variant="ghost" aria-label={`Editar ${account.name}`} onClick={() => edit(account)}>
                 <PencilSimple size={15} />
               </Button>
@@ -1431,7 +1479,7 @@ export function BalancesView({ data, mutate }: MonevoProps) {
         </ul>
         {accounts.length ? (
           <p className="monevo-hint">
-            No lançamento, escolha a conta ou marque Dinheiro em espécie. Para saque ou depósito, use Transferir. Para corrigir um saldo, edite a conta e informe o valor de hoje.
+            Lançamento sem conta escolhida entra no banco principal. Para trocar o banco principal ou corrigir um saldo, edite a conta. Para saque ou depósito, use Transferir.
           </p>
         ) : (
           <EmptyNote

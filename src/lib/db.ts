@@ -74,7 +74,7 @@ export function listPlanMonths(
   return plans;
 }
 
-const SCHEMA_VERSION = 46;
+const SCHEMA_VERSION = 47;
 const globalDb = globalThis as unknown as {
   financeDb?: Database.Database;
   financeDbSchemaVersion?: number;
@@ -1389,6 +1389,22 @@ export function db() {
         .prepare("INSERT INTO schema_migrations(version) VALUES(46)")
         .run();
     })();
+  if (
+    !database.prepare("SELECT 1 FROM schema_migrations WHERE version=47").get()
+  )
+    // Banco principal: a conta manual que recebe os lançamentos sem conta.
+    database.transaction(() => {
+      database.exec(`
+        ALTER TABLE accounts ADD COLUMN is_main INTEGER NOT NULL DEFAULT 0;
+        UPDATE accounts SET is_main=1 WHERE manual=1 AND type<>'CASH' AND rowid=(
+          SELECT min(b.rowid) FROM accounts b
+          WHERE b.mode=accounts.mode AND b.manual=1 AND b.type<>'CASH'
+        );
+      `);
+      database
+        .prepare("INSERT INTO schema_migrations(version) VALUES(47)")
+        .run();
+    })();
   globalDb.financeDb = database;
   globalDb.financeDbSchemaVersion = SCHEMA_VERSION;
   return database;
@@ -2206,11 +2222,11 @@ export function getData(mode: Mode): FinanceData {
                     WHERE t.mode=a.mode AND t.account_id=a.id AND t.status='paid' AND t.date<=?
                   ),0) ELSE a.balance END AS balance,
                   a.available_credit_limit AS availableCreditLimit,a.credit_limit AS creditLimit,
-                  a.color,a.currency,a.item_id AS itemId,a.manual,a.opening_balance AS openingBalance
+                  a.color,a.currency,a.item_id AS itemId,a.manual,a.opening_balance AS openingBalance,a.is_main AS main
            FROM accounts a WHERE a.mode=? ORDER BY a.rowid`,
         )
-        .all(localDate(), mode) as (Omit<Account, "manual"> & { manual: number })[]
-    ).map((account) => ({ ...account, manual: Boolean(account.manual) })),
+        .all(localDate(), mode) as (Omit<Account, "manual" | "main"> & { manual: number; main: number })[]
+    ).map((account) => ({ ...account, manual: Boolean(account.manual), main: Boolean(account.main) })),
     transactions: query<Transaction>(
       `SELECT id,description,amount,kind,date,status,category,account_id AS accountId,source,currency,
               installment_number AS installmentNumber, installment_total AS installmentTotal,

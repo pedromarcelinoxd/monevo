@@ -77,6 +77,8 @@ export type Account = {
   /** Conta criada à mão (ex.: carteira com dinheiro em espécie). */
   manual?: boolean;
   openingBalance?: number;
+  /** Banco principal: recebe os lançamentos sem conta escolhida. */
+  main?: boolean;
 };
 export type Investment = {
   id: string;

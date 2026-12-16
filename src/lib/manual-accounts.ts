@@ -10,8 +10,8 @@ import type { Mode } from "./types";
  * com dinheiro em espécie. O saldo é o inicial mais os lançamentos pagos
  * ligados à conta (calculado em getData).
  *
- * "Conta principal" (id null) é o dinheiro dos lançamentos sem conta, que é
- * como o Monevo sempre funcionou.
+ * Lançamentos sem conta (id null) contam no banco principal, a conta marcada
+ * com is_main. Sem banco principal, ficam na "Conta principal".
  */
 export const MANUAL_ACCOUNT_KINDS = {
   cash: { label: "Dinheiro em espécie", type: "CASH" },
@@ -32,6 +32,8 @@ const accountSchema = z.object({
   kind: z.enum(kinds).default("cash"),
   institution: z.string().trim().max(60).optional(),
   openingBalance: cents.default(0),
+  /** Marca (ou desmarca) esta conta como banco principal. */
+  main: z.boolean().optional(),
   color: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
@@ -88,8 +90,11 @@ function transfer(
   const to = row.to ? manualAccount(database, mode, row.to) : null;
   if (from === undefined || to === undefined)
     throw new AppError("Conta inválida.");
-  const fromName = from?.name ?? "Conta principal";
-  const toName = to?.name ?? "Conta principal";
+  const main = database
+    .prepare("SELECT name FROM accounts WHERE mode=? AND manual=1 AND is_main=1")
+    .get(mode) as { name: string } | undefined;
+  const fromName = from?.name ?? main?.name ?? "Conta principal";
+  const toName = to?.name ?? main?.name ?? "Conta principal";
   const description =
     row.description || `Transferência de ${fromName} para ${toName}`;
   const group = randomUUID();
@@ -104,6 +109,27 @@ function transfer(
     insert.run(randomUUID(), mode, description, row.amount, row.date, status, TRANSFER_CATEGORY, to?.id ?? null, "in", group);
   })();
   return { ok: true, id: group };
+}
+
+/** Só uma conta é o banco principal. */
+function setMain(database: Database.Database, mode: Mode, id: string, main: boolean | undefined) {
+  if (!main) return;
+  database.transaction(() => {
+    database.prepare("UPDATE accounts SET is_main=0 WHERE mode=?").run(mode);
+    database.prepare("UPDATE accounts SET is_main=1 WHERE id=? AND mode=? AND manual=1").run(id, mode);
+  })();
+}
+
+/** Sem banco principal, a primeira conta que não é dinheiro em espécie vira o principal. */
+function ensureMain(database: Database.Database, mode: Mode) {
+  if (database.prepare("SELECT 1 FROM accounts WHERE mode=? AND manual=1 AND is_main=1").get(mode)) return;
+  database
+    .prepare(
+      `UPDATE accounts SET is_main=1 WHERE id=(
+         SELECT id FROM accounts WHERE mode=? AND manual=1 AND type<>'CASH' ORDER BY rowid LIMIT 1
+       )`,
+    )
+    .run(mode);
 }
 
 export function manageManualAccount(
@@ -129,6 +155,7 @@ export function manageManualAccount(
       database
         .prepare("DELETE FROM accounts WHERE id=? AND mode=? AND manual=1")
         .run(account.id, mode);
+      ensureMain(database, mode);
     })();
     return { ok: true };
   }
@@ -144,6 +171,8 @@ export function manageManualAccount(
         "UPDATE accounts SET name=?,institution=?,type=?,opening_balance=?,color=? WHERE id=? AND mode=? AND manual=1",
       )
       .run(row.name, institution, type, row.openingBalance, row.color, account.id, mode);
+    setMain(database, mode, account.id, row.main);
+    ensureMain(database, mode);
     return { ok: true, id: account.id };
   }
   if (method !== "POST") throw new AppError("Método não suportado.", 405);
@@ -154,5 +183,7 @@ export function manageManualAccount(
        VALUES(?,?,?,?,?,0,?,'BRL',1,?)`,
     )
     .run(id, mode, row.name, institution, type, row.color, row.openingBalance);
+  setMain(database, mode, id, row.main);
+  ensureMain(database, mode);
   return { ok: true, id };
 }

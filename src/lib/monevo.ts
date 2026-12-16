@@ -87,6 +87,20 @@ export const billsOn = (data: FinanceData, d: string) =>
 export const manualAccounts = (data: FinanceData) =>
   data.accounts.filter((a) => a.manual && a.currency === "BRL");
 
+/**
+ * Banco principal: recebe os lançamentos sem conta escolhida. O servidor marca
+ * o primeiro banco criado e o usuário pode trocar. Sem nenhum, os lançamentos
+ * sem conta ficam na "Conta principal".
+ */
+export function primaryAccount(data: FinanceData) {
+  return manualAccounts(data).find((a) => a.main) ?? null;
+}
+
+/** Saldo mostrado da conta: o banco principal soma os lançamentos sem conta. */
+export function accountBalance(data: FinanceData, account: { id: string; balance: number }, now = today()) {
+  return primaryAccount(data)?.id === account.id ? account.balance + mainBalance(data, now) : account.balance;
+}
+
 /** Lançamentos ligados a cofrinhos: "in" guarda (sai da conta), "out" resgata. */
 function piggyTxKinds(data: FinanceData) {
   const piggyTx = new Map<string, "in" | "out">();
@@ -122,18 +136,22 @@ export function mainBalance(data: FinanceData, now = today()) {
 export function cashOnHand(data: FinanceData) {
   return manualAccounts(data)
     .filter((a) => a.type === "CASH")
-    .reduce((sum, a) => sum + a.balance, 0);
+    .reduce((sum, a) => sum + accountBalance(data, a), 0);
 }
 
-/** Extrato até hoje de uma conta manual, ou da Conta principal (accountId vazio). Mais recentes primeiro. */
+/**
+ * Extrato até hoje de uma conta manual, ou da Conta principal (accountId vazio).
+ * O banco principal inclui os lançamentos sem conta. Mais recentes primeiro.
+ */
 export function accountStatement(data: FinanceData, accountId: string | null, limit = 40, now = today()) {
   const manual = new Set(manualAccounts(data).map((a) => a.id));
   const piggyTx = piggyTxKinds(data);
+  const withUnassigned = !accountId || primaryAccount(data)?.id === accountId;
   return data.transactions
     .filter((t) => {
       if (t.currency !== "BRL" || t.date > now) return false;
-      if (accountId) return t.accountId === accountId;
-      return !(t.accountId && manual.has(t.accountId));
+      if (accountId && t.accountId === accountId) return true;
+      return withUnassigned && !(t.accountId && manual.has(t.accountId));
     })
     .map((t) => ({ transaction: t, value: signedAmount(t, piggyTx) }))
     .filter((row) => row.value !== 0)

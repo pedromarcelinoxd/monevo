@@ -99,6 +99,9 @@ export function FinanceForm({
   const otherAccounts = data.accounts.filter(
     (a) => a.currency === "BRL" && a.id !== cashAccount?.id,
   );
+  // Sem conta escolhida, o lançamento entra no banco principal: a opção vazia leva o nome dele.
+  const primary = data.accounts.find((a) => a.manual && a.main);
+  const unassignedLabel = primary ? `${primary.name} (principal)` : "Conta principal";
   const [recurringType, setRecurringType] = useState(
     String(row?.type || "fixed"),
   );
@@ -434,14 +437,17 @@ export function FinanceForm({
                           id="accountId"
                           name={isImported ? undefined : "accountId"}
                           defaultValue={String(
-                            (row?.accountId !== cashAccount?.id || kind === "transfer") && row?.accountId
+                            (row?.accountId !== cashAccount?.id || kind === "transfer") &&
+                              row?.accountId &&
+                              row.accountId !== primary?.id
                               ? row.accountId
                               : "",
                           )}
                           disabled={isImported}
                           options={[
-                            { value: "", label: "Conta principal" },
+                            { value: "", label: unassignedLabel },
                             ...(kind === "transfer" ? data.accounts.filter((a) => a.currency === "BRL") : otherAccounts)
+                              .filter((account) => account.id !== primary?.id)
                               .map((account) => ({
                                 value: account.id,
                                 label: account.manual
