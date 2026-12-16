@@ -216,7 +216,7 @@ export function importMonevo2(database: Database.Database, mode: Mode, s: M2Stat
     for (const t of s.tasks || [])
       put("tasks", id(String(t.id)), { title: t.title, due: t.due || "", priority: t.priority || "Média", project: t.project || "", focus: !!t.focus, done: !!t.done, doneAt: t.doneAt || "" });
     for (const e of s.events || [])
-      put("events", id(String(e.id)), { title: e.title, type: e.type === "Reunião" ? "Reunião" : "Evento", date: e.date, time: e.time || "", repeat: e.repeat || "Nenhuma", notes: e.notes || "" });
+      put("events", id(String(e.id)), { title: e.title, type: e.type === "Reunião" ? "Reunião" : "Compromisso", date: e.date, time: e.time || "", repeat: e.repeat || "Nenhuma", notes: e.notes || "" });
     for (const n of s.notes || [])
       put("notes", id(String(n.id)), { title: n.title, body: n.body || "", tag: n.tag || "", pinned: !!n.pinned, created: n.created || now, updated: n.updated || now });
     for (const p of s.projects || [])

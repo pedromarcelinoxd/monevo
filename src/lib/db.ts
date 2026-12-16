@@ -21,6 +21,7 @@ import type {
 import { planForMonth, shiftMonth } from "./analytics";
 import {
   ensureDefaultAreas,
+  ensureDefaultEventTypes,
   generateRecurringBills,
   listItems,
 } from "./items";
@@ -2184,6 +2185,7 @@ export function getData(mode: Mode): FinanceData {
   const database = db();
   generateRecurringBills(database, mode);
   ensureDefaultAreas(database, mode);
+  ensureDefaultEventTypes(database, mode);
   reconcileRecurrings(database, mode);
   const query = <T>(sql: string) => database.prepare(sql).all(mode) as T[];
   const legacy = mapPlanRow(

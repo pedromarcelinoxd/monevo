@@ -21,6 +21,7 @@ export const ITEM_COLLECTIONS = [
   "debts",
   "debtPlan",
   "piggies",
+  "eventTypes",
 ] as const satisfies readonly ItemCollection[];
 
 const text = (max: number) => z.string().trim().max(max).default("");
@@ -43,7 +44,7 @@ const schemas: Record<ItemCollection, z.ZodType> = {
   }),
   events: z.object({
     title: z.string().trim().min(1, "Informe o título.").max(200),
-    type: z.enum(["Evento", "Reunião", "Trabalho", "Estudo", "Pessoal"]).default("Evento"),
+    type: z.string().trim().min(1).max(40).default("Compromisso"),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data."),
     time: z
       .string()
@@ -62,6 +63,10 @@ const schemas: Record<ItemCollection, z.ZodType> = {
     notes: text(500),
   }),
   areas: z.object({ name: z.string().trim().min(1).max(80) }),
+  eventTypes: z.object({
+    name: z.string().trim().min(1, "Informe o nome do tipo.").max(40),
+    look: z.enum(["destaque", "suave", "tracejado", "expediente"]).default("destaque"),
+  }),
   projects: z.object({
     name: z.string().trim().min(1, "Informe o nome.").max(120),
     area: text(80),
@@ -165,6 +170,7 @@ export function emptyItems(): MonevoItems {
     debts: [],
     debtPlan: [],
     piggies: [],
+    eventTypes: [],
   };
 }
 
@@ -227,6 +233,15 @@ export function manageItem(
     throw new AppError("Tipo de registro desconhecido.");
   const { collection: _c, id: rawId, ...fields } = body;
   void _c;
+  if (collection === "eventTypes" && typeof fields.name === "string") {
+    const name = fields.name.trim().toLowerCase();
+    const clash = (database
+      .prepare("SELECT id, data FROM items WHERE mode=? AND collection='eventTypes'")
+      .all(mode) as { id: string; data: string }[]).some(
+      (row) => row.id !== rawId && String(JSON.parse(row.data).name).trim().toLowerCase() === name,
+    );
+    if (clash) throw new AppError("Já existe um tipo com esse nome.");
+  }
   if (method === "POST") {
     if (collection === "debtPlan") {
       // Plano de quitação é único por modo: atualiza se já existir.
@@ -244,17 +259,68 @@ export function manageItem(
     .get(rawId, mode, collection) as { data: string } | undefined;
   if (!current) throw new AppError("Registro não encontrado.", 404);
   if (method === "DELETE") {
-    database.prepare("DELETE FROM items WHERE id=? AND mode=?").run(rawId, mode);
+    database.transaction(() => {
+      if (collection === "eventTypes") {
+        // Os compromissos desse tipo passam para o primeiro tipo que sobrar.
+        const old = JSON.parse(current.data).name as string;
+        const rest = database
+          .prepare("SELECT data FROM items WHERE mode=? AND collection='eventTypes' AND id<>? ORDER BY rowid LIMIT 1")
+          .get(mode, rawId) as { data: string } | undefined;
+        if (!rest) throw new AppError("Mantenha pelo menos um tipo.");
+        renameEventType(database, mode, old, JSON.parse(rest.data).name);
+      }
+      database.prepare("DELETE FROM items WHERE id=? AND mode=?").run(rawId, mode);
+    })();
     return { ok: true, id: rawId };
   }
-  const merged = { ...JSON.parse(current.data), ...fields };
+  const before = JSON.parse(current.data);
+  const merged = { ...before, ...fields };
   const data = schemas[collection].parse(merged);
+  database.transaction(() => {
+    database
+      .prepare(
+        "UPDATE items SET data=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND mode=?",
+      )
+      .run(JSON.stringify(data), rawId, mode);
+    // Renomear um tipo leva junto os compromissos que já usam o nome antigo.
+    if (collection === "eventTypes" && before.name !== (data as { name: string }).name)
+      renameEventType(database, mode, before.name, (data as { name: string }).name);
+  })();
+  return { ok: true, id: rawId };
+}
+
+function renameEventType(database: Database.Database, mode: Mode, from: string, to: string) {
   database
     .prepare(
-      "UPDATE items SET data=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND mode=?",
+      "UPDATE items SET data=json_set(data, '$.type', ?), updated_at=CURRENT_TIMESTAMP WHERE mode=? AND collection='events' AND json_extract(data, '$.type')=?",
     )
-    .run(JSON.stringify(data), rawId, mode);
-  return { ok: true, id: rawId };
+    .run(to, mode, from);
+}
+
+const DEFAULT_EVENT_TYPES = [
+  { name: "Compromisso", look: "destaque" },
+  { name: "Reunião", look: "destaque" },
+  { name: "Trabalho", look: "expediente" },
+  { name: "Estudo", look: "tracejado" },
+  { name: "Pessoal", look: "suave" },
+] as const;
+
+/** Cria os tipos de compromisso padrão uma vez por modo. O antigo tipo "Evento" vira "Compromisso". */
+export function ensureDefaultEventTypes(database: Database.Database, mode: Mode) {
+  const key = `event-types-seeded:${mode}`;
+  if (database.prepare("SELECT 1 FROM app_meta WHERE key=?").get(key)) return;
+  database.transaction(() => {
+    const has = database
+      .prepare("SELECT 1 FROM items WHERE mode=? AND collection='eventTypes'")
+      .get(mode);
+    if (!has)
+      for (const type of DEFAULT_EVENT_TYPES)
+        insertItem(database, mode, "eventTypes", { ...type });
+    renameEventType(database, mode, "Evento", "Compromisso");
+    database
+      .prepare("INSERT OR REPLACE INTO app_meta(key, value) VALUES(?, '1')")
+      .run(key);
+  })();
 }
 
 /** Garante as áreas de foco padrão na primeira abertura de cada modo. */

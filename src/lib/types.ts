@@ -157,7 +157,11 @@ export type Task = {
   doneAt: string;
 };
 export type EventRepeat = "Nenhuma" | "Diária" | "Dias úteis" | "Semanal" | "Mensal" | "Anual";
-export type EventType = "Evento" | "Reunião" | "Trabalho" | "Estudo" | "Pessoal";
+/** Nome de um tipo de compromisso criado pelo usuário (ver EventTypeDef). */
+export type EventType = string;
+/** Aparência na semana: destaque, suave, tracejado ou faixa de fundo (expediente). */
+export type EventTypeLook = "destaque" | "suave" | "tracejado" | "expediente";
+export type EventTypeDef = { id: string; name: string; look: EventTypeLook };
 export type CalendarEvent = {
   id: string;
   title: string;
@@ -267,5 +271,6 @@ export type MonevoItems = {
   debts: Debt[];
   debtPlan: DebtPlan[];
   piggies: Piggy[];
+  eventTypes: EventTypeDef[];
 };
 export type ItemCollection = keyof MonevoItems;

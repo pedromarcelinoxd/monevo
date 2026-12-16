@@ -1705,3 +1705,27 @@ html.dark .clara-agent-cursor-type.niko-wordmark {
 .monevo-cal button.sel .monevo-cal-holiday {
   color: inherit;
 }
+
+/* Amostra da aparência de cada tipo de compromisso */
+.monevo-type-swatch {
+  flex: none;
+  width: 34px;
+  height: 18px;
+  border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--foreground) 13%, var(--background));
+}
+.monevo-type-swatch.look-suave {
+  background: color-mix(in oklab, var(--foreground) 9%, var(--background));
+}
+.monevo-type-swatch.look-tracejado {
+  border-style: dashed;
+  border-color: color-mix(in oklab, var(--foreground) 30%, transparent);
+  background: color-mix(in oklab, var(--foreground) 6%, var(--background));
+}
+.monevo-type-swatch.look-expediente {
+  border-color: transparent;
+  background:
+    repeating-linear-gradient(135deg, color-mix(in oklab, var(--foreground) 8%, transparent) 0 4px, transparent 4px 8px),
+    color-mix(in oklab, var(--foreground) 6%, transparent);
+}

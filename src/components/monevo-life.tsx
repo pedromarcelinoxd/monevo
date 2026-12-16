@@ -20,6 +20,7 @@ import {
   PencilSimple,
   Plus,
   Receipt,
+  Tag,
   Target,
   Wallet,
   Warning,
@@ -64,7 +65,7 @@ import {
   type HolidayKind,
   type HolidayRegion,
 } from "@/lib/holidays";
-import type { CalendarEvent, FinanceData, Note, Project, Task } from "@/lib/types";
+import type { CalendarEvent, EventTypeDef, EventTypeLook, FinanceData, Note, Project, Task } from "@/lib/types";
 import type { Mutate } from "./finance-form";
 
 type Dialog = ReactNode | null;
@@ -78,14 +79,21 @@ const QUOTES = [
 const PRIORITY_TONE = { Alta: "negative", Média: "warning", Baixa: "neutral" } as const;
 
 /* ---------- Agenda: opções do compromisso ---------- */
-const EVENT_TYPE_OPTIONS = [
-  { value: "Evento", label: "Compromisso" },
-  { value: "Reunião", label: "Reunião" },
-  { value: "Trabalho", label: "Trabalho" },
-  { value: "Estudo", label: "Estudo" },
-  { value: "Pessoal", label: "Pessoal" },
+/* Os tipos são do usuário (coleção eventTypes). "Evento" é o nome antigo de "Compromisso". */
+const typeLabel = (type: string) => (type === "Evento" ? "Compromisso" : type);
+const LOOK_OPTIONS: { value: EventTypeLook; label: string }[] = [
+  { value: "destaque", label: "Destaque" },
+  { value: "suave", label: "Suave" },
+  { value: "tracejado", label: "Contorno tracejado" },
+  { value: "expediente", label: "Faixa de fundo (expediente)" },
 ];
-const typeLabel = (type: string) => EVENT_TYPE_OPTIONS.find((o) => o.value === type)?.label ?? type;
+const lookLabel = (look: EventTypeLook) => LOOK_OPTIONS.find((o) => o.value === look)?.label ?? look;
+/** Aparência de um tipo pelo nome. Sem cadastro, "Trabalho" continua como expediente. */
+function lookOf(types: EventTypeDef[], type: string): EventTypeLook {
+  const name = typeLabel(type);
+  return types.find((t) => t.name === name)?.look ?? (name === "Trabalho" ? "expediente" : "destaque");
+}
+const workTypeOf = (types: EventTypeDef[]) => types.find((t) => t.look === "expediente")?.name ?? "Trabalho";
 const REPEAT_OPTIONS = [
   { value: "Nenhuma", label: "Não repete" },
   { value: "Diária", label: "Todo dia" },
@@ -106,15 +114,15 @@ const HOLIDAY_KIND_LABEL: Record<HolidayKind, string> = {
 };
 const WEEKDAY_NAMES = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 /** Expediente comum: segunda a sexta, das 8h às 17h, sem feriados. Ajustável no formulário. */
-const WORK_PRESET: Partial<CalendarEvent> = {
+const workPreset = (types: EventTypeDef[]): Partial<CalendarEvent> => ({
   title: "Trabalho",
-  type: "Trabalho",
+  type: workTypeOf(types),
   repeat: "Semanal",
   days: [1, 2, 3, 4, 5],
   time: "08:00",
   endTime: "17:00",
   skipHolidays: true,
-};
+});
 function repeatLabel(e: CalendarEvent) {
   if (e.repeat === "Semanal") {
     const days = e.days?.length ? e.days : [new Date(e.date + "T12:00:00").getDay()];
@@ -147,14 +155,17 @@ export function useLifeForms(data: FinanceData, mutate: Mutate) {
         onClose={close}
       />,
     );
-  const editEvent = (e?: CalendarEvent, preset: Partial<CalendarEvent> = {}) =>
-    setDialog(
+  const typeNames = items.eventTypes.map((t) => t.name);
+  const editEvent = (e?: CalendarEvent, preset: Partial<CalendarEvent> = {}) => {
+    const current = e ? typeLabel(e.type) : "";
+    const typeOptions = [...typeNames, ...(current && !typeNames.includes(current) ? [current] : [])];
+    return setDialog(
       <ItemDialog
-        title={e ? "Editar compromisso" : preset.type === "Trabalho" ? "Horário de trabalho" : "Novo compromisso"}
+        title={e ? "Editar compromisso" : preset.title === "Trabalho" && preset.repeat === "Semanal" ? "Horário de trabalho" : "Novo compromisso"}
         description={e?.repeat && e.repeat !== "Nenhuma" ? "Mudanças valem para todas as repetições." : undefined}
         fields={[
           { name: "title", label: "Título", type: "text", required: true },
-          { name: "type", label: "Tipo", type: "select", options: EVENT_TYPE_OPTIONS, half: true },
+          { name: "type", label: "Tipo", type: "select", options: typeOptions.length ? typeOptions : ["Compromisso"], half: true },
           { name: "date", label: "Data (ou início da repetição)", type: "date", required: true, half: true },
           { name: "time", label: "Começa (vazio: dia todo)", type: "time", half: true },
           {
@@ -171,11 +182,11 @@ export function useLifeForms(data: FinanceData, mutate: Mutate) {
           { name: "notes", label: "Observações (opcional)", type: "text" },
         ]}
         initial={{
-          type: "Evento",
           repeat: "Nenhuma",
           date: localDate(),
           ...preset,
           ...e,
+          type: current || preset.type || typeNames[0] || "Compromisso",
           skipHolidays: (e?.skipHolidays ?? preset.skipHolidays) ? "pula" : "acontece",
         }}
         onSubmit={(v) =>
@@ -198,6 +209,25 @@ export function useLifeForms(data: FinanceData, mutate: Mutate) {
         onClose={close}
       />,
     );
+  };
+  const editEventType = (t?: EventTypeDef) => {
+    const fallback = items.eventTypes.find((x) => x.id !== t?.id)?.name;
+    return setDialog(
+      <ItemDialog
+        title={t ? "Editar tipo" : "Novo tipo"}
+        description={t ? "Os compromissos deste tipo acompanham a mudança de nome." : undefined}
+        fields={[
+          { name: "name", label: "Nome", type: "text", required: true, half: true },
+          { name: "look", label: "Aparência na semana", type: "select", options: LOOK_OPTIONS, half: true },
+        ]}
+        initial={{ look: "destaque", ...t }}
+        onSubmit={(v) => saveItem(mutate, "eventTypes", v, t?.id)}
+        onDelete={t && fallback ? () => deleteItem(mutate, "eventTypes", t.id) : undefined}
+        deleteLabel={`Excluir o tipo "${t?.name}"? Os compromissos dele passam para "${fallback}".`}
+        onClose={close}
+      />,
+    );
+  };
   const editNote = (n?: Note, preset: Partial<Note> = {}) =>
     setDialog(
       <ItemDialog
@@ -252,7 +282,7 @@ export function useLifeForms(data: FinanceData, mutate: Mutate) {
     saveItem(mutate, "tasks", { done: !t.done, doneAt: t.done ? "" : localDate() }, t.id, true).then(() => {
       if (!t.done) toast.success("Tarefa concluída.");
     });
-  return { dialog, setDialog, close, editTask, editEvent, editNote, editProject, toggleTask };
+  return { dialog, setDialog, close, editTask, editEvent, editEventType, editNote, editProject, toggleTask };
 }
 
 function TaskCheck({ task, onToggle }: { task: Task; onToggle: (t: Task) => void }) {
@@ -677,7 +707,8 @@ export function AgendaView({ data, mutate }: MonevoProps) {
     .filter((e) => e.repeat !== "Nenhuma" && (!e.until || e.until >= now))
     .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
   const holidays = upcomingHolidays(now, 365, region);
-  const hasWork = items.events.some((e) => e.type === "Trabalho");
+  const hasWork = items.events.some((e) => lookOf(items.eventTypes, e.type) === "expediente");
+  const WORK_PRESET = workPreset(items.eventTypes);
   return (
     <>
       <Section
@@ -772,6 +803,30 @@ export function AgendaView({ data, mutate }: MonevoProps) {
                 }
               />
             )}
+          </Section>
+          <Section
+            icon={Tag}
+            title="Tipos"
+            subtitle="Usados para organizar os compromissos"
+            aside={
+              <Button size="sm" variant="outline" onClick={() => forms.editEventType()}>
+                <Plus size={14} /> Tipo
+              </Button>
+            }
+          >
+            <ul className="monevo-list">
+              {items.eventTypes.map((t) => (
+                <li className="monevo-row" key={t.id}>
+                  <button className="monevo-row-main" onClick={() => forms.editEventType(t)}>
+                    <strong>{t.name}</strong>
+                    <small>
+                      {lookLabel(t.look)} · {items.events.filter((e) => typeLabel(e.type) === t.name).length} compromisso(s)
+                    </small>
+                  </button>
+                  <span className={`monevo-type-swatch look-${t.look}`} aria-hidden="true" />
+                </li>
+              ))}
+            </ul>
           </Section>
           <Section
             icon={Flag}
@@ -877,9 +932,9 @@ function WeekGrid({
       allDay: events.filter((e) => !e.time),
       // O expediente fica no fundo da coluna; os outros compromissos ficam por cima.
       bands: events
-        .filter((e) => e.time && e.type === "Trabalho")
+        .filter((e) => e.time && lookOf(items.eventTypes, e.type) === "expediente")
         .map((e) => ({ e, start: minutesOf(e.time), end: eventEnd(e) })),
-      timed: layoutDay(events.filter((e) => e.type !== "Trabalho")),
+      timed: layoutDay(events.filter((e) => !e.time || lookOf(items.eventTypes, e.type) !== "expediente")),
       tasks: tasksOn(items.tasks, d).filter((t) => !t.done).length,
       bills: billsOn(data, d).length,
     };
@@ -1018,7 +1073,7 @@ function WeekGrid({
                 <button
                   key={e.id}
                   type="button"
-                  className={`wk-ev type-${e.type === "Estudo" ? "study" : e.type === "Pessoal" ? "personal" : "event"}${end - s <= 45 ? " compact" : ""}`}
+                  className={`wk-ev type-${{ destaque: "event", suave: "personal", tracejado: "study", expediente: "event" }[lookOf(items.eventTypes, e.type)]}${end - s <= 45 ? " compact" : ""}`}
                   style={{
                     top: top(s),
                     height: Math.max(((end - s) / 60) * HOUR_PX - 2, 20),

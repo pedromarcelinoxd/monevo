@@ -23,6 +23,7 @@ const EMPTY: MonevoItems = {
   debts: [],
   debtPlan: [],
   piggies: [],
+  eventTypes: [],
 };
 export const itemsOf = (data: FinanceData): MonevoItems => ({
   ...EMPTY,
