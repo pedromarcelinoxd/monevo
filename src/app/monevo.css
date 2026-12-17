@@ -1729,3 +1729,89 @@ html.dark .clara-agent-cursor-type.niko-wordmark {
     repeating-linear-gradient(135deg, color-mix(in oklab, var(--foreground) 8%, transparent) 0 4px, transparent 4px 8px),
     color-mix(in oklab, var(--foreground) 6%, transparent);
 }
+
+/* ---------- Agenda: cores escolhidas pelo usuário (--ev) ---------- */
+.wk-ev.has-color {
+  border-color: color-mix(in oklab, var(--ev) 75%, transparent);
+  background: color-mix(in oklab, var(--ev) 42%, var(--background));
+}
+.wk-ev.has-color:hover {
+  background: color-mix(in oklab, var(--ev) 52%, var(--background));
+}
+.wk-ev.has-color small {
+  color: color-mix(in oklab, var(--foreground) 82%, transparent);
+}
+.wk-ev.has-color.type-personal {
+  background: color-mix(in oklab, var(--ev) 28%, var(--background));
+}
+.wk-ev.has-color.type-study {
+  border-color: var(--ev);
+  background: color-mix(in oklab, var(--ev) 16%, var(--background));
+}
+.wk-band.has-color {
+  background:
+    repeating-linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--ev) 12%, transparent) 0,
+      color-mix(in oklab, var(--ev) 12%, transparent) 6px,
+      transparent 6px,
+      transparent 12px
+    ),
+    color-mix(in oklab, var(--ev) 13%, transparent);
+}
+.wk-chip.has-color {
+  background: color-mix(in oklab, var(--ev) 42%, var(--background));
+}
+.wk-chip.has-color:hover {
+  background: color-mix(in oklab, var(--ev) 52%, var(--background));
+}
+.monevo-type-swatch.has-color {
+  border-color: color-mix(in oklab, var(--ev) 55%, transparent);
+  background: color-mix(in oklab, var(--ev) 30%, var(--background));
+}
+.monevo-type-swatch.has-color.look-tracejado {
+  border-color: var(--ev);
+  background: color-mix(in oklab, var(--ev) 10%, var(--background));
+}
+.monevo-type-swatch.has-color.look-expediente {
+  background:
+    repeating-linear-gradient(135deg, color-mix(in oklab, var(--ev) 22%, transparent) 0 4px, transparent 4px 8px),
+    color-mix(in oklab, var(--ev) 12%, transparent);
+}
+
+/* Escolha de cor em bolinhas */
+.monevo-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.monevo-colors button {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, black 15%, transparent);
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+.monevo-colors button:hover {
+  transform: scale(1.08);
+}
+.monevo-colors button.none {
+  background:
+    linear-gradient(135deg, transparent calc(50% - 1px), var(--muted-foreground) calc(50% - 1px), var(--muted-foreground) calc(50% + 1px), transparent calc(50% + 1px)),
+    var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.monevo-colors button.is-picked {
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--foreground);
+}
+.monevo-colors button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}

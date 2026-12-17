@@ -24,7 +24,8 @@ export type FieldSpec = {
   name: string;
   label: string;
   /** "days": dias da semana marcáveis; o valor é a lista "1,2,3" (0 = domingo). */
-  type: "text" | "textarea" | "money" | "date" | "time" | "select" | "number" | "days";
+  /** "colors": bolinhas de cor; o valor é o hex escolhido ou vazio (opção sem cor, a primeira). */
+  type: "text" | "textarea" | "money" | "date" | "time" | "select" | "number" | "days" | "colors";
   options?: (string | { value: string; label: string })[];
   required?: boolean;
   /** Dinheiro: aceita zero. */
@@ -67,6 +68,29 @@ function DaysField({ name, initial }: { name: string; initial: string }) {
         >
           {label}
         </button>
+      ))}
+    </div>
+  );
+}
+
+/** Paleta de cores como bolinhas. A primeira opção (valor vazio) é "sem cor" ou "cor do tipo". */
+function ColorsField({ name, initial, options }: { name: string; initial: string; options: { value: string; label: string }[] }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <div className="monevo-colors" role="radiogroup" aria-label="Cor">
+      <input type="hidden" name={name} value={value} />
+      {options.map((o) => (
+        <button
+          key={o.value || "none"}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          aria-label={o.label}
+          title={o.label}
+          className={`${value === o.value ? "is-picked" : ""}${o.value ? "" : " none"}`}
+          style={o.value ? ({ "--swatch": o.value } as React.CSSProperties) : undefined}
+          onClick={() => setValue(o.value)}
+        />
       ))}
     </div>
   );
@@ -151,6 +175,14 @@ export function ItemDialog({
   const control = (f: FieldSpec) => {
     const value = initial[f.name];
     const text = value === undefined || value === null ? "" : String(value);
+    if (f.type === "colors")
+      return (
+        <ColorsField
+          name={f.name}
+          initial={text}
+          options={(f.options ?? []).map((o) => (typeof o === "string" ? { value: o, label: o } : o))}
+        />
+      );
     if (f.type === "days") return <DaysField name={f.name} initial={Array.isArray(value) ? value.join(",") : text} />;
     if (f.type === "money")
       return (

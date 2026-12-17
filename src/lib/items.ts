@@ -31,6 +31,7 @@ const day = z
   .default("");
 const cents = z.number().int().min(0).max(100_000_000_000);
 const id = z.string().min(1).max(80);
+const color = z.string().regex(/^(#[0-9a-fA-F]{6})?$/, "Cor inválida.").default("");
 
 const schemas: Record<ItemCollection, z.ZodType> = {
   tasks: z.object({
@@ -45,6 +46,7 @@ const schemas: Record<ItemCollection, z.ZodType> = {
   events: z.object({
     title: z.string().trim().min(1, "Informe o título.").max(200),
     type: z.string().trim().min(1).max(40).default("Compromisso"),
+    color,
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data."),
     time: z
       .string()
@@ -66,6 +68,7 @@ const schemas: Record<ItemCollection, z.ZodType> = {
   eventTypes: z.object({
     name: z.string().trim().min(1, "Informe o nome do tipo.").max(40),
     look: z.enum(["destaque", "suave", "tracejado", "expediente"]).default("destaque"),
+    color,
   }),
   projects: z.object({
     name: z.string().trim().min(1, "Informe o nome.").max(120),

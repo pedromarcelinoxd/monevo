@@ -161,11 +161,14 @@ export type EventRepeat = "Nenhuma" | "Diária" | "Dias úteis" | "Semanal" | "M
 export type EventType = string;
 /** Aparência na semana: destaque, suave, tracejado ou faixa de fundo (expediente). */
 export type EventTypeLook = "destaque" | "suave" | "tracejado" | "expediente";
-export type EventTypeDef = { id: string; name: string; look: EventTypeLook };
+/** color: hex (#RRGGBB) ou vazio, sem cor. */
+export type EventTypeDef = { id: string; name: string; look: EventTypeLook; color?: string };
 export type CalendarEvent = {
   id: string;
   title: string;
   type: EventType;
+  /** Cor própria (#RRGGBB). Vazio: usa a cor do tipo. */
+  color?: string;
   date: string;
   /** Início (HH:MM). Vazio: o dia todo. */
   time: string;

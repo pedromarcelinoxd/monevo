@@ -93,6 +93,24 @@ function lookOf(types: EventTypeDef[], type: string): EventTypeLook {
   const name = typeLabel(type);
   return types.find((t) => t.name === name)?.look ?? (name === "Trabalho" ? "expediente" : "destaque");
 }
+/** Cores para colorir compromissos e tipos. A primeira (vazia) é "sem cor" ou "cor do tipo". */
+const EVENT_COLORS = [
+  { value: "#E5484D", label: "Vermelho" },
+  { value: "#F76B15", label: "Laranja" },
+  { value: "#FFC53D", label: "Amarelo" },
+  { value: "#30A46C", label: "Verde" },
+  { value: "#12A594", label: "Verde-água" },
+  { value: "#0090FF", label: "Azul" },
+  { value: "#3E63DD", label: "Anil" },
+  { value: "#8E4EC6", label: "Roxo" },
+  { value: "#D6409F", label: "Rosa" },
+  { value: "#A18072", label: "Marrom" },
+  { value: "#8B8D98", label: "Cinza" },
+];
+/** Cor do compromisso: a própria ou, se não tiver, a do tipo. Vazio: sem cor. */
+const colorOf = (types: EventTypeDef[], e: CalendarEvent) =>
+  e.color || types.find((t) => t.name === typeLabel(e.type))?.color || "";
+const colorVar = (color: string) => (color ? ({ "--ev": color } as React.CSSProperties) : undefined);
 const workTypeOf = (types: EventTypeDef[]) => types.find((t) => t.look === "expediente")?.name ?? "Trabalho";
 const REPEAT_OPTIONS = [
   { value: "Nenhuma", label: "Não repete" },
@@ -166,6 +184,7 @@ export function useLifeForms(data: FinanceData, mutate: Mutate) {
         fields={[
           { name: "title", label: "Título", type: "text", required: true },
           { name: "type", label: "Tipo", type: "select", options: typeOptions.length ? typeOptions : ["Compromisso"], half: true },
+          { name: "color", label: "Cor (vazio: a cor do tipo)", type: "colors", options: [{ value: "", label: "Cor do tipo" }, ...EVENT_COLORS] },
           { name: "date", label: "Data (ou início da repetição)", type: "date", required: true, half: true },
           { name: "time", label: "Começa (vazio: dia todo)", type: "time", half: true },
           {
@@ -219,8 +238,9 @@ export function useLifeForms(data: FinanceData, mutate: Mutate) {
         fields={[
           { name: "name", label: "Nome", type: "text", required: true, half: true },
           { name: "look", label: "Aparência na semana", type: "select", options: LOOK_OPTIONS, half: true },
+          { name: "color", label: "Cor", type: "colors", options: [{ value: "", label: "Sem cor" }, ...EVENT_COLORS] },
         ]}
-        initial={{ look: "destaque", ...t }}
+        initial={{ look: "destaque", color: "", ...t }}
         onSubmit={(v) => saveItem(mutate, "eventTypes", v, t?.id)}
         onDelete={t && fallback ? () => deleteItem(mutate, "eventTypes", t.id) : undefined}
         deleteLabel={`Excluir o tipo "${t?.name}"? Os compromissos dele passam para "${fallback}".`}
@@ -337,8 +357,10 @@ function MonthGrid({
   for (let i = 0; i < first; i++) cells.push(<span key={"e" + i} />);
   for (let i = 1; i <= days; i++) {
     const d = `${y}-${String(m + 1).padStart(2, "0")}-${String(i).padStart(2, "0")}`;
+    const dayEvents = eventsOn(items.events, d, region);
     const bills = billsOn(data, d),
-      ev = eventsOn(items.events, d, region).length,
+      ev = dayEvents.length,
+      evColor = dayEvents.map((e) => colorOf(items.eventTypes, e)).find(Boolean) || "",
       tk = tasksOn(items.tasks, d).some((t) => !t.done),
       holiday = holidayOn(d, region);
     cells.push(
@@ -354,7 +376,7 @@ function MonthGrid({
         <span>{i}</span>
         {big && holiday ? <em className="monevo-cal-holiday">{holiday.name}</em> : null}
         <i className="dots" aria-hidden="true">
-          {ev ? <u className="ev" /> : null}
+          {ev ? <u className="ev" style={evColor ? { background: evColor } : undefined} /> : null}
           {tk ? <u className="tk" /> : null}
           {bills.some((b) => b.kind === "expense") ? <u className="bill" /> : null}
           {bills.some((b) => b.kind === "income") ? <u className="inc" /> : null}
@@ -403,7 +425,7 @@ function DayList({
       )}
       {ev.map((e) => (
         <li key={e.id}>
-          <span className="dot ev" />
+          <span className="dot ev" style={colorOf(items.eventTypes, e) ? { background: colorOf(items.eventTypes, e) } : undefined} />
           <button className="monevo-row-main" onClick={() => forms.editEvent(e)}>
             <strong>
               {e.time ? `${eventTimeLabel(e)} · ` : ""}
@@ -823,7 +845,7 @@ export function AgendaView({ data, mutate }: MonevoProps) {
                       {lookLabel(t.look)} · {items.events.filter((e) => typeLabel(e.type) === t.name).length} compromisso(s)
                     </small>
                   </button>
-                  <span className={`monevo-type-swatch look-${t.look}`} aria-hidden="true" />
+                  <span className={`monevo-type-swatch look-${t.look}${t.color ? " has-color" : ""}`} style={colorVar(t.color || "")} aria-hidden="true" />
                 </li>
               ))}
             </ul>
@@ -1017,7 +1039,7 @@ function WeekGrid({
                 </span>
               )}
               {allDay.map((e) => (
-                <button key={e.id} type="button" className="wk-chip" onClick={() => onEdit(e)} title={e.title}>
+                <button key={e.id} type="button" className={`wk-chip${colorOf(items.eventTypes, e) ? " has-color" : ""}`} style={colorVar(colorOf(items.eventTypes, e))} onClick={() => onEdit(e)} title={e.title}>
                   {e.title}
                 </button>
               ))}
@@ -1051,7 +1073,12 @@ function WeekGrid({
               onPointerLeave={() => setHover(null)}
             >
               {bands.map(({ e, start: s, end }) => (
-                <i key={e.id} className="wk-band" style={{ top: top(s), height: ((end - s) / 60) * HOUR_PX }} aria-hidden="true">
+                <i
+                  key={e.id}
+                  className={`wk-band${colorOf(items.eventTypes, e) ? " has-color" : ""}`}
+                  style={{ top: top(s), height: ((end - s) / 60) * HOUR_PX, ...colorVar(colorOf(items.eventTypes, e)) }}
+                  aria-hidden="true"
+                >
                   <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => onEdit(e)} title={`${e.title} · ${eventTimeLabel(e)}`}>
                     <strong>{e.title}</strong> <small>{eventTimeLabel(e)}</small>
                   </button>
@@ -1073,8 +1100,9 @@ function WeekGrid({
                 <button
                   key={e.id}
                   type="button"
-                  className={`wk-ev type-${{ destaque: "event", suave: "personal", tracejado: "study", expediente: "event" }[lookOf(items.eventTypes, e.type)]}${end - s <= 45 ? " compact" : ""}`}
+                  className={`wk-ev type-${{ destaque: "event", suave: "personal", tracejado: "study", expediente: "event" }[lookOf(items.eventTypes, e.type)]}${end - s <= 45 ? " compact" : ""}${colorOf(items.eventTypes, e) ? " has-color" : ""}`}
                   style={{
+                    ...colorVar(colorOf(items.eventTypes, e)),
                     top: top(s),
                     height: Math.max(((end - s) / 60) * HOUR_PX - 2, 20),
                     left: `calc(${(lane / lanes) * 100}% + 2px)`,
