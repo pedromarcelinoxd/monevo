@@ -37,6 +37,8 @@ export type FieldSpec = {
   /** Fica lado a lado com o próximo campo `half`. */
   half?: boolean;
   check?: (value: string, all: Record<string, string>) => string;
+  /** Mostra o campo só quando a condição vale (lê os valores atuais das listas de seleção). */
+  when?: (values: Record<string, string>) => boolean;
 };
 export type FormValues = Record<string, string | number>;
 
@@ -123,6 +125,15 @@ export function ItemDialog({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [confirmDelete, setConfirmDelete] = useState(false);
+  // Valores atuais das listas de seleção, para mostrar ou esconder campos com `when`.
+  const [live, setLive] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      fields
+        .filter((f) => f.type === "select")
+        .map((f) => [f.name, initial[f.name] == null || initial[f.name] === "" ? String(typeof f.options?.[0] === "string" ? f.options[0] : f.options?.[0]?.value ?? "") : String(initial[f.name])]),
+    ),
+  );
+  const shown = (f: FieldSpec) => !f.when || f.when(live);
   const close = () => setOpen(false);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -131,6 +142,11 @@ export function ItemDialog({
     const values: FormValues = {};
     for (const f of fields) {
       const v = String(raw[f.name] ?? "").trim();
+      if (!shown(f)) {
+        // Campo escondido: guarda o valor como está, sem validar.
+        values[f.name] = f.type === "number" ? Number(v.replace(",", ".")) || 0 : v;
+        continue;
+      }
       if (f.required && !v) return setError(`Preencha: ${f.label}.`);
       const msg = f.check?.(v, raw);
       if (msg) return setError(msg);
@@ -201,6 +217,7 @@ export function ItemDialog({
           name={f.name}
           defaultValue={text || String(typeof f.options?.[0] === "string" ? f.options[0] : f.options?.[0]?.value ?? "")}
           options={(f.options || []).map((o) => (typeof o === "string" ? { value: o, label: o } : o))}
+          onValueChange={(next) => setLive((current) => ({ ...current, [f.name]: next }))}
         />
       );
     if (f.type === "textarea")
@@ -230,7 +247,7 @@ export function ItemDialog({
     );
   };
   const field = (f: FieldSpec) => (
-    <FormField className="form-field" key={f.name}>
+    <FormField className="form-field" key={f.name} hidden={!shown(f)}>
       <div className="form-field-label-row">
         <FieldLabel htmlFor={f.name}>{f.label}</FieldLabel>
       </div>
@@ -243,7 +260,7 @@ export function ItemDialog({
     const f = fields[i];
     if (f.half && fields[i + 1]?.half) {
       rows.push(
-        <div className="form-row" key={f.name + "-row"}>
+        <div className="form-row" key={f.name + "-row"} hidden={!shown(f) && !shown(fields[i + 1])}>
           {field(f)}
           {field(fields[i + 1])}
         </div>,

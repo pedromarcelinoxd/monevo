@@ -56,10 +56,28 @@ export const shortDate = (iso: string) =>
 
 /* ---------- Agenda ---------- */
 /** O compromisso acontece no dia? Considera repetição, data final e feriados. */
-export function occursOn(e: CalendarEvent, d: string, region: HolidayRegion = currentHolidayRegion()) {
-  if (d < e.date || (e.until && d > e.until)) return false;
-  if (e.skipHolidays && isDayOff(d, region)) return false;
+/** O dia cai no padrão da repetição? (sem olhar início, fim, limite de vezes nem feriados) */
+function matchesRepeat(e: CalendarEvent, d: string) {
   const weekday = new Date(d + "T12:00:00").getDay();
+  const weekDays = e.days?.length ? e.days : [new Date(e.date + "T12:00:00").getDay()];
+  if (e.repeat === "Personalizada") {
+    const every = Math.max(1, e.every || 1);
+    const months = (Number(d.slice(0, 4)) - Number(e.date.slice(0, 4))) * 12 + Number(d.slice(5, 7)) - Number(e.date.slice(5, 7));
+    switch (e.unit) {
+      case "dia":
+        return dayDiff(e.date, d) % every === 0;
+      case "mes":
+        return d.slice(8) === e.date.slice(8) && months % every === 0;
+      case "ano":
+        return d.slice(5) === e.date.slice(5) && (months / 12) % every === 0;
+      default: {
+        // Semanas contadas de domingo a sábado, a partir da semana do início.
+        const startSunday = plusDays(e.date, -new Date(e.date + "T12:00:00").getDay());
+        const week = Math.floor(dayDiff(startSunday, d) / 7);
+        return week % every === 0 && weekDays.includes(weekday);
+      }
+    }
+  }
   switch (e.repeat) {
     case "Diária":
       return true;
@@ -74,6 +92,32 @@ export function occursOn(e: CalendarEvent, d: string, region: HolidayRegion = cu
     default:
       return d === e.date;
   }
+}
+
+/** Data da última vez quando a repetição termina depois de N vezes. Guarda o cálculo. */
+const lastByCount = new Map<string, string>();
+function lastOccurrence(e: CalendarEvent) {
+  const key = [e.date, e.repeat, e.every, e.unit, e.days?.join(","), e.count].join("|");
+  const cached = lastByCount.get(key);
+  if (cached) return cached;
+  let found = 0,
+    d = e.date,
+    last = e.date;
+  // Limite de segurança: até 100 anos de dias.
+  for (let i = 0; i < 36600 && found < (e.count || 0); i++, d = plusDays(d, 1))
+    if (matchesRepeat(e, d)) {
+      found++;
+      last = d;
+    }
+  lastByCount.set(key, last);
+  return last;
+}
+
+export function occursOn(e: CalendarEvent, d: string, region: HolidayRegion = currentHolidayRegion()) {
+  if (d < e.date || (e.until && d > e.until)) return false;
+  if (e.repeat !== "Nenhuma" && e.count && d > lastOccurrence(e)) return false;
+  if (e.skipHolidays && isDayOff(d, region)) return false;
+  return matchesRepeat(e, d);
 }
 export const eventsOn = (events: CalendarEvent[], d: string, region: HolidayRegion = currentHolidayRegion()) =>
   events

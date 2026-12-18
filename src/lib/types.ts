@@ -156,7 +156,9 @@ export type Task = {
   done: boolean;
   doneAt: string;
 };
-export type EventRepeat = "Nenhuma" | "Diária" | "Dias úteis" | "Semanal" | "Mensal" | "Anual";
+export type EventRepeat = "Nenhuma" | "Diária" | "Dias úteis" | "Semanal" | "Mensal" | "Anual" | "Personalizada";
+/** Unidade da repetição personalizada ("a cada N ..."). */
+export type RepeatUnit = "dia" | "semana" | "mes" | "ano";
 /** Nome de um tipo de compromisso criado pelo usuário (ver EventTypeDef). */
 export type EventType = string;
 /** Aparência na semana: destaque, suave, tracejado ou faixa de fundo (expediente). */
@@ -179,6 +181,11 @@ export type CalendarEvent = {
   days?: number[];
   /** Última data da repetição, opcional. */
   until?: string;
+  /** Repetição personalizada: a cada `every` `unit` (ex.: a cada 2 semanas). */
+  every?: number;
+  unit?: RepeatUnit;
+  /** Termina depois de tantas vezes. 0 ou vazio: sem limite. */
+  count?: number;
   /** Não acontece em feriados (pontos facultativos não contam). */
   skipHolidays?: boolean;
   notes: string;

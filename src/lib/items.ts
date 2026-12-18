@@ -57,8 +57,11 @@ const schemas: Record<ItemCollection, z.ZodType> = {
       .regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, "Use o formato HH:MM.")
       .default(""),
     repeat: z
-      .enum(["Nenhuma", "Diária", "Dias úteis", "Semanal", "Mensal", "Anual"])
+      .enum(["Nenhuma", "Diária", "Dias úteis", "Semanal", "Mensal", "Anual", "Personalizada"])
       .default("Nenhuma"),
+    every: z.number().int().min(1, "Repita a cada 1 ou mais.").max(99).default(1),
+    unit: z.enum(["dia", "semana", "mes", "ano"]).default("semana"),
+    count: z.number().int().min(0).max(999).default(0),
     days: z.array(z.number().int().min(0).max(6)).max(7).default([]),
     until: day,
     skipHolidays: z.boolean().default(false),

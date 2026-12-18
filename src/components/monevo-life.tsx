@@ -119,7 +119,20 @@ const REPEAT_OPTIONS = [
   { value: "Semanal", label: "Toda semana" },
   { value: "Mensal", label: "Todo mês" },
   { value: "Anual", label: "Todo ano" },
+  { value: "Personalizada", label: "Personalizada…" },
 ];
+const UNIT_OPTIONS = [
+  { value: "dia", label: "Dia(s)" },
+  { value: "semana", label: "Semana(s)" },
+  { value: "mes", label: "Mês(es)" },
+  { value: "ano", label: "Ano(s)" },
+];
+const UNIT_WORDS: Record<string, [string, string]> = {
+  dia: ["dia", "dias"],
+  semana: ["semana", "semanas"],
+  mes: ["mês", "meses"],
+  ano: ["ano", "anos"],
+};
 const HOLIDAY_OPTIONS = [
   { value: "acontece", label: "Acontece normalmente" },
   { value: "pula", label: "Não acontece em feriado" },
@@ -142,12 +155,18 @@ const workPreset = (types: EventTypeDef[]): Partial<CalendarEvent> => ({
   skipHolidays: true,
 });
 function repeatLabel(e: CalendarEvent) {
-  if (e.repeat === "Semanal") {
-    const days = e.days?.length ? e.days : [new Date(e.date + "T12:00:00").getDay()];
-    const text = days.join(",") === "1,2,3,4,5" ? "seg a sex" : days.map((d) => WEEKDAY_NAMES[d]).join(", ");
-    return `Toda semana: ${text}`;
-  }
-  const label = REPEAT_OPTIONS.find((o) => o.value === e.repeat)?.label ?? e.repeat;
+  const days = e.days?.length ? e.days : [new Date(e.date + "T12:00:00").getDay()];
+  const dayText = days.join(",") === "1,2,3,4,5" ? "seg a sex" : days.map((d) => WEEKDAY_NAMES[d]).join(", ");
+  let label: string;
+  if (e.repeat === "Semanal") label = `Toda semana: ${dayText}`;
+  else if (e.repeat === "Personalizada") {
+    const every = Math.max(1, e.every || 1);
+    const [one, many] = UNIT_WORDS[e.unit || "semana"];
+    label = every === 1 ? `Todo(a) ${one}` : `A cada ${every} ${many}`;
+    if ((e.unit || "semana") === "semana") label += `: ${dayText}`;
+    if (e.unit === "mes") label += ` no dia ${Number(e.date.slice(8))}`;
+  } else label = REPEAT_OPTIONS.find((o) => o.value === e.repeat)?.label ?? e.repeat;
+  if (e.count) label += `, ${e.count} vez(es)`;
   return e.until ? `${label} até ${shortDate(e.until)}` : label;
 }
 
@@ -194,9 +213,27 @@ export function useLifeForms(data: FinanceData, mutate: Mutate) {
             half: true,
             check: (value, all) => (value && all.time && value <= all.time ? "O fim precisa ser depois do início." : value && !all.time ? "Informe também o início." : ""),
           },
-          { name: "repeat", label: "Repetição", type: "select", options: REPEAT_OPTIONS, half: true },
-          { name: "until", label: "Repete até (opcional)", type: "date", half: true },
-          { name: "days", label: "Dias da semana (na repetição semanal)", type: "days" },
+          { name: "repeat", label: "Repetição", type: "select", options: REPEAT_OPTIONS },
+          { name: "every", label: "Repetir a cada", type: "number", min: 1, max: 99, step: 1, half: true, when: (v) => v.repeat === "Personalizada" },
+          { name: "unit", label: "Unidade", type: "select", options: UNIT_OPTIONS, half: true, when: (v) => v.repeat === "Personalizada" },
+          {
+            name: "days",
+            label: "Dias da semana",
+            type: "days",
+            when: (v) => v.repeat === "Semanal" || (v.repeat === "Personalizada" && v.unit === "semana"),
+          },
+          { name: "until", label: "Termina em (opcional)", type: "date", half: true, when: (v) => v.repeat !== "Nenhuma" },
+          {
+            name: "count",
+            label: "Ou após quantas vezes",
+            type: "number",
+            min: 0,
+            max: 999,
+            step: 1,
+            placeholder: "Sem limite",
+            half: true,
+            when: (v) => v.repeat !== "Nenhuma",
+          },
           { name: "skipHolidays", label: "Em feriados", type: "select", options: HOLIDAY_OPTIONS },
           { name: "notes", label: "Observações (opcional)", type: "text" },
         ]}
@@ -205,6 +242,9 @@ export function useLifeForms(data: FinanceData, mutate: Mutate) {
           date: localDate(),
           ...preset,
           ...e,
+          every: e?.every || preset.every || 1,
+          unit: e?.unit || preset.unit || "semana",
+          count: e?.count || preset.count || "",
           type: current || preset.type || typeNames[0] || "Compromisso",
           skipHolidays: (e?.skipHolidays ?? preset.skipHolidays) ? "pula" : "acontece",
         }}
@@ -219,6 +259,8 @@ export function useLifeForms(data: FinanceData, mutate: Mutate) {
                 .filter(Boolean)
                 .map(Number),
               skipHolidays: v.skipHolidays === "pula",
+              every: Math.min(99, Math.max(1, Math.round(Number(v.every)) || 1)),
+              count: v.repeat === "Nenhuma" ? 0 : Math.min(999, Math.max(0, Math.round(Number(v.count)) || 0)),
             },
             e?.id,
           )
